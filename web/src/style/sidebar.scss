@@ -108,8 +108,8 @@
 
     &.has-logo {
       .el-scrollbar.pc {
-        /* logo: 48px、leftCollapse: 40px、leftCollapse-shadow: 4px */
-        height: calc(100% - 92px);
+        /* logo: 48px；折叠按钮已移到右侧垂直中心，不再占底部高度 */
+        height: calc(100% - 48px);
       }
 
       /* logo: 48px */
@@ -120,8 +120,7 @@
 
     &.no-logo {
       .el-scrollbar.pc {
-        /* leftCollapse: 40px、leftCollapse-shadow: 4px */
-        height: calc(100% - 44px);
+        height: 100%;
       }
 
       .el-scrollbar.mobile {

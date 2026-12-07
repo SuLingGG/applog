@@ -282,12 +282,12 @@ const topTables = computed(() => [
 <template>
   <div class="dashboard-page">
     <div class="page-head">
-      <div>
+      <div class="head-title">
         <h2 class="page-title">总览</h2>
-        <p class="page-subtitle">
+        <span class="page-subtitle">
           区间 {{ data?.from || range.from }} ~ {{ data?.to || range.to }}
           <span v-if="data?.interval">· 聚合粒度 {{ data.interval }}</span>
-        </p>
+        </span>
       </div>
       <div class="head-actions">
         <el-tag v-if="isSampled" type="warning" effect="dark" size="large">
@@ -406,20 +406,27 @@ const topTables = computed(() => [
 .page-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
+  gap: 8px 12px;
+  align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 14px;
+  margin-bottom: 8px;
+}
+
+.head-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
 }
 
 .page-title {
   margin: 0;
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 600;
 }
 
 .page-subtitle {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 12px;
   color: var(--el-text-color-secondary);
   word-break: break-all;

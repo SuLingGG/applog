@@ -201,12 +201,8 @@ onMounted(async () => {
 <template>
   <div class="sessions-page">
     <div class="page-head">
-      <div>
-        <h2 class="page-title">会话查询</h2>
-        <p class="page-subtitle">
-          游标分页（next_cursor），不会一次拉取全量数据
-        </p>
-      </div>
+      <h2 class="page-title">会话查询</h2>
+      <span class="page-subtitle">游标分页，不会一次拉取全量数据</span>
     </div>
 
     <QueryForm
@@ -297,12 +293,13 @@ onMounted(async () => {
     </QueryForm>
 
     <el-card shadow="never" class="table-card">
+      <div class="table-fill">
       <vxe-table
         :data="rows"
         :loading="loading"
         border
         show-overflow
-        height="560"
+        height="100%"
         size="medium"
         :row-config="{ isHover: true, isCurrent: true }"
         empty-text="暂无会话数据"
@@ -344,6 +341,7 @@ onMounted(async () => {
           </template>
         </vxe-column>
       </vxe-table>
+      </div>
 
       <div class="cursor-pager">
         <span class="pager-info">
@@ -437,7 +435,11 @@ onMounted(async () => {
 
 <style scoped>
 .sessions-page {
-  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--app-header-height, 81px));
+  padding: 8px 16px 0;
+  box-sizing: border-box;
 }
 
 .page-head {
@@ -446,7 +448,7 @@ onMounted(async () => {
 
 .page-title {
   margin: 0;
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 600;
 }
 
@@ -465,7 +467,24 @@ onMounted(async () => {
 }
 
 .table-card {
-  border-radius: 8px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 8px 8px 0 0;
+}
+
+.table-card :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+.table-fill {
+  flex: 1;
+  min-height: 0;
 }
 
 .cursor-pager {

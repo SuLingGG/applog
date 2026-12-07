@@ -248,12 +248,13 @@ onMounted(async () => {
     </div>
 
     <el-card shadow="never" class="table-card">
+      <div class="table-fill">
       <vxe-table
         :data="rows"
         :loading="loading"
         border
         show-overflow
-        height="560"
+        height="100%"
         size="medium"
         :row-config="{ isHover: true, isCurrent: true }"
         :sort-config="{ trigger: 'cell', remote: false }"
@@ -306,6 +307,7 @@ onMounted(async () => {
           </template>
         </vxe-column>
       </vxe-table>
+      </div>
 
       <div class="pager-wrap">
         <vxe-pager
@@ -323,16 +325,24 @@ onMounted(async () => {
 
 <style scoped>
 .top-page {
-  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--app-header-height, 81px));
+  padding: 8px 16px 0;
+  box-sizing: border-box;
 }
 
 .page-head {
-  margin-bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-bottom: 8px;
 }
 
 .page-title {
   margin: 0;
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 600;
 }
 
@@ -367,7 +377,24 @@ onMounted(async () => {
 }
 
 .table-card {
-  border-radius: 8px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 8px 8px 0 0;
+}
+
+.table-card :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+.table-fill {
+  flex: 1;
+  min-height: 0;
 }
 
 .row-label {

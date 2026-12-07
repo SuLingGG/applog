@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import LayFrame from "../lay-frame/index.vue";
-import LayFooter from "../lay-footer/index.vue";
 import { useTags } from "@/layout/hooks/useTag";
 import { useGlobal, isNumber } from "@pureadmin/utils";
 import BackTopIcon from "@/assets/svg/back_top.svg?component";
@@ -20,10 +19,6 @@ const isKeepAlive = computed(() => {
 
 const hideTabs = computed(() => {
   return $storage?.configure.hideTabs;
-});
-
-const hideFooter = computed(() => {
-  return $storage?.configure.hideFooter;
 });
 
 const stretch = computed(() => {
@@ -56,6 +51,9 @@ const getSectionStyle = computed(() => {
         ? "padding-top: 85px;"
         : "padding-top: 81px;"
       : "",
+    `--app-header-height: ${
+      hideTabs.value ? "48px" : showModel.value == "chrome" ? "85px" : "81px"
+    };`,
     props.fixedHeader
       ? ""
       : `padding-top: 0;${
@@ -120,7 +118,6 @@ const getSectionStyle = computed(() => {
                   class="main-content"
                 />
               </div>
-              <LayFooter v-if="!hideFooter" />
             </el-scrollbar>
             <div v-else class="grow">
               <keep-alive
@@ -147,8 +144,6 @@ const getSectionStyle = computed(() => {
       </template>
     </router-view>
 
-    <!-- 页脚 -->
-    <LayFooter v-if="!hideFooter && !fixedHeader" />
   </section>
 </template>
 
@@ -168,6 +163,9 @@ const getSectionStyle = computed(() => {
 }
 
 .main-content {
-  margin: 24px;
+  margin: 0;
+  /* 信息查询页：去掉卡片外的灰色留白，内容区与卡片同色并占满可用宽度 */
+  background: var(--el-bg-color);
+  min-height: 100%;
 }
 </style>
