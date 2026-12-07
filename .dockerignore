@@ -1,0 +1,7 @@
+.dev
+.git
+bin
+web/node_modules
+web/dist
+deploy/certs/*.crt
+deploy/certs/*.key

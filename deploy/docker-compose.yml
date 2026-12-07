@@ -1,0 +1,58 @@
+name: applog
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-applog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 设置 POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-applog}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  applog:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    environment:
+      APPLOG_DSN: postgres://${POSTGRES_USER:-applog}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-applog}?sslmode=disable
+      APPLOG_INGEST_TOKEN: ${APPLOG_INGEST_TOKEN:?请在 .env 设置 APPLOG_INGEST_TOKEN}
+      APPLOG_ADMIN_USER: ${APPLOG_ADMIN_USER:-admin}
+      APPLOG_ADMIN_PASSWORD: ${APPLOG_ADMIN_PASSWORD:?请在 .env 设置 APPLOG_ADMIN_PASSWORD}
+      APPLOG_JWT_SECRET: ${APPLOG_JWT_SECRET:?请在 .env 设置 APPLOG_JWT_SECRET}
+      APPLOG_RETENTION_FLOW_DAYS: ${APPLOG_RETENTION_FLOW_DAYS:-30}
+      APPLOG_RETENTION_SNAPSHOT_DAYS: ${APPLOG_RETENTION_SNAPSHOT_DAYS:-365}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  nginx:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.nginx
+    restart: unless-stopped
+    ports:
+      - "${APPLOG_HTTP_PORT:-80}:80"
+      - "${APPLOG_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./certs:/etc/nginx/certs
+    depends_on:
+      applog:
+        condition: service_healthy
+
+volumes:
+  pgdata:

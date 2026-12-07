@@ -1,0 +1,16 @@
+# applog 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [`../README.md`](../README.md) | 安装、启动、配置、数据模型、运维、已知边界 |
+| [`PLAN.md`](PLAN.md) | 第一轮范围、目录结构、schema/API/页面计划 |
+| [`api.md`](api.md) | `/api/v1/*` 与 `/v1/ingest` 的 HTTP 契约 |
+| [`appdpi-bug-http-auth.md`](appdpi-bug-http-auth.md) | appdpi `c0596ca` 的 Authorization 头缺 CRLF（含证据与兼容处理） |
+| [`../AGENTS.md`](../AGENTS.md) | 代理/贡献者规则、门禁、配置面与证据边界 |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | 使用者可感知的变更 |
+
+外部依赖（只读）：
+
+- `panabit-appdpi/docs/design/log-records.md`：记录字段与语义
+- `panabit-appdpi/docs/design/logx.md`：投递、spool、采样
+- `/home/suling/Workspace/applog-handoff.md`：项目交接
