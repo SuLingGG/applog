@@ -1,0 +1,825 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// ---------------------------------------------------------------- 通用
+
+func aggTableFor(from, to time.Time) (table string, interval string) {
+	d := to.Sub(from)
+	switch {
+	case d <= 2*time.Hour:
+		return "agg_1m", "minute"
+	case d <= 10*24*time.Hour:
+		return "agg_1h", "hour"
+	default:
+		return "agg_1d", "day"
+	}
+}
+
+// TopQuery 是 Top 排名查询参数。
+type TopQuery struct {
+	Dim    string
+	Metric string
+	From   time.Time
+	To     time.Time
+	Sender string
+	Search string
+	Page   int
+	Limit  int
+}
+
+// TopRow 是 Top 排名的一行。
+type TopRow struct {
+	Key        string `json:"key"`
+	Label      string `json:"label"`
+	AppID      int64  `json:"app_id,omitempty"`
+	BytesIn    *int64 `json:"bytes_in,omitempty"`
+	BytesOut   *int64 `json:"bytes_out,omitempty"`
+	BytesTotal int64  `json:"bytes_total"`
+	Pkts       int64  `json:"pkts"`
+	Flows      int64  `json:"flows"`
+	Hits       int64  `json:"hits"`
+	ConnsMax   int64  `json:"conns_max"`
+	RateInMax  int64  `json:"rate_in_max"`
+	RateOutMax int64  `json:"rate_out_max"`
+	Samples    int64  `json:"samples"`
+}
+
+// TopResult 是服务端分页结果。
+type TopResult struct {
+	Total int64    `json:"total"`
+	Page  int      `json:"page"`
+	Limit int      `json:"limit"`
+	Rows  []TopRow `json:"rows"`
+}
+
+type dimConf struct {
+	kind    string
+	keyExpr string
+	keyIsID bool
+	label   string
+	search  []string
+}
+
+var dimConfs = map[string]dimConf{
+	"app":    {kind: "app", keyExpr: "app_id", keyIsID: true, label: "CASE WHEN app_name_zh<>'' THEN app_name_zh ELSE app_name END", search: []string{"app_name", "app_name_zh"}},
+	"domain": {kind: "domain", keyExpr: "domain", label: "domain", search: []string{"domain"}},
+	"peer":   {kind: "peer", keyExpr: "peer", label: "peer", search: []string{"peer"}},
+	"dev":    {kind: "dev", keyExpr: "dev", label: "dev", search: []string{"dev"}},
+	"port":   {kind: "port", keyExpr: "dport", label: "dport::text", search: nil},
+}
+
+func metricExpr(metric string) string {
+	switch metric {
+	case "bytes_in":
+		return "COALESCE(sum(bytes_in),0)"
+	case "bytes_out":
+		return "COALESCE(sum(bytes_out),0)"
+	case "pkts":
+		return "COALESCE(sum(pkts),0)"
+	case "flows":
+		return "COALESCE(sum(flows),0)"
+	case "hits":
+		return "COALESCE(sum(hits),0)"
+	case "conns":
+		return "COALESCE(max(conns_max),0)"
+	case "rate":
+		return "GREATEST(COALESCE(max(rate_in_max),0),COALESCE(max(rate_out_max),0))"
+	default: // bytes
+		return "COALESCE(sum(bytes_total),0)"
+	}
+}
+
+// Top 执行服务端分页的 Top 查询。
+func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
+	conf, ok := dimConfs[q.Dim]
+	if !ok {
+		return TopResult{}, fmt.Errorf("未知维度 %q", q.Dim)
+	}
+	if q.Page < 1 {
+		q.Page = 1
+	}
+	if q.Limit <= 0 {
+		q.Limit = 20
+	}
+	if q.Limit > 200 {
+		q.Limit = 200
+	}
+	table, _ := aggTableFor(q.From, q.To)
+
+	keySel := conf.keyExpr + "::text"
+	keyGroup := conf.keyExpr
+	appIDExpr := "0"
+	if conf.keyIsID {
+		appIDExpr = "app_id"
+	}
+	args := []any{conf.kind, q.From, q.To}
+	conds := []string{"kind=$1", "bucket>=$2", "bucket<$3"}
+	if q.Sender != "" {
+		args = append(args, q.Sender)
+		conds = append(conds, fmt.Sprintf("sender=$%d", len(args)))
+	}
+	if q.Search != "" && len(conf.search) > 0 {
+		args = append(args, "%"+q.Search+"%")
+		n := len(args)
+		var parts []string
+		for _, c := range conf.search {
+			parts = append(parts, fmt.Sprintf("%s ILIKE $%d", c, n))
+		}
+		conds = append(conds, "("+strings.Join(parts, " OR ")+")")
+	}
+
+	sql := fmt.Sprintf(`SELECT %s AS key, %s AS app_id,
+			COALESCE(max(%s),'') AS label,
+			COALESCE(sum(bytes_in),0), COALESCE(sum(bytes_out),0),
+			COALESCE(sum(bytes_total),0), COALESCE(sum(pkts),0), COALESCE(sum(flows),0),
+			COALESCE(sum(hits),0), COALESCE(max(conns_max),0),
+			COALESCE(max(rate_in_max),0), COALESCE(max(rate_out_max),0),
+			COALESCE(sum(samples),0), count(*) OVER () AS total
+		FROM %s
+		WHERE %s
+		GROUP BY %s
+		ORDER BY %s DESC, key ASC
+		LIMIT $%d OFFSET $%d`,
+		keySel, appIDExpr, conf.label, table, strings.Join(conds, " AND "), keyGroup,
+		metricExpr(q.Metric), len(args)+1, len(args)+2)
+	args = append(args, q.Limit, (q.Page-1)*q.Limit)
+
+	rows, err := s.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return TopResult{}, fmt.Errorf("Top 查询: %w", err)
+	}
+	defer rows.Close()
+	out := TopResult{Page: q.Page, Limit: q.Limit, Rows: []TopRow{}}
+	for rows.Next() {
+		var r TopRow
+		var appID int64
+		var key string
+		if err := rows.Scan(&key, &appID, &r.Label, &r.BytesIn, &r.BytesOut, &r.BytesTotal,
+			&r.Pkts, &r.Flows, &r.Hits, &r.ConnsMax, &r.RateInMax, &r.RateOutMax,
+			&r.Samples, &out.Total); err != nil {
+			return out, err
+		}
+		r.Key = key
+		if conf.keyIsID {
+			r.AppID = appID
+		}
+		// app/domain 快照没有分方向字节，不能用 0 冒充“下行 0 字节”。
+		if conf.kind == "app" || conf.kind == "domain" {
+			r.BytesIn, r.BytesOut = nil, nil
+		}
+		out.Rows = append(out.Rows, r)
+	}
+	return out, rows.Err()
+}
+
+// ---------------------------------------------------------------- 总览
+
+type OverviewKPI struct {
+	BytesIn    int64 `json:"bytes_in"`
+	BytesOut   int64 `json:"bytes_out"`
+	BytesTotal int64 `json:"bytes_total"`
+	Pkts       int64 `json:"pkts"`
+	Flows      int64 `json:"flows"`
+	Sessions   int64 `json:"sessions"`
+	DNS        int64 `json:"dns"`
+	Traffic    int64 `json:"traffic"`
+	Devices    int64 `json:"devices"`
+	Apps       int64 `json:"apps"`
+	Domains    int64 `json:"domains"`
+	PeakInBps  int64 `json:"peak_in_bps"`
+	PeakOutBps int64 `json:"peak_out_bps"`
+	AvgInBps   int64 `json:"avg_in_bps"`
+	AvgOutBps  int64 `json:"avg_out_bps"`
+	PeakConns  int64 `json:"peak_conns"`
+}
+
+type TrendPoint struct {
+	TS       time.Time `json:"ts"`
+	BytesIn  int64     `json:"bytes_in"`
+	BytesOut int64     `json:"bytes_out"`
+	Conns    int64     `json:"conns"`
+}
+
+type CategoryRow struct {
+	Key        string `json:"key"`
+	Label      string `json:"label"`
+	BytesTotal int64  `json:"bytes_total"`
+}
+
+type Overview struct {
+	From       time.Time       `json:"from"`
+	To         time.Time       `json:"to"`
+	Interval   string          `json:"interval"`
+	Sampling   json.RawMessage `json:"sampling,omitempty"`
+	Sampled    bool            `json:"sampled"`
+	KPI        OverviewKPI     `json:"kpi"`
+	Trend      []TrendPoint    `json:"trend"`
+	TopApps    []TopRow        `json:"top_apps"`
+	TopDomains []TopRow        `json:"top_domains"`
+	TopPeers   []TopRow        `json:"top_peers"`
+	TopDevs    []TopRow        `json:"top_devs"`
+	Protocols  []CategoryRow   `json:"protocols"`
+	Categories []CategoryRow   `json:"categories"`
+}
+
+// Sampling 返回最近一次 meta 声明的采样率。
+func (s *Store) Sampling(ctx context.Context) (json.RawMessage, bool, error) {
+	var raw []byte
+	err := s.pool.QueryRow(ctx,
+		`SELECT sampling FROM devices WHERE sampling IS NOT NULL ORDER BY last_seen DESC LIMIT 1`).Scan(&raw)
+	if err == pgx.ErrNoRows {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	var v struct {
+		Flow *int `json:"flow"`
+		DNS  *int `json:"dns"`
+	}
+	_ = json.Unmarshal(raw, &v)
+	sampled := (v.Flow != nil && *v.Flow > 1) || (v.DNS != nil && *v.DNS > 1)
+	return json.RawMessage(raw), sampled, nil
+}
+
+// Overview 汇总 KPI、趋势、Top 与分布。
+func (s *Store) Overview(ctx context.Context, from, to time.Time, sender string) (Overview, error) {
+	table, interval := aggTableFor(from, to)
+	out := Overview{From: from, To: to, Interval: interval, Trend: []TrendPoint{},
+		TopApps: []TopRow{}, TopDomains: []TopRow{}, TopPeers: []TopRow{}, TopDevs: []TopRow{},
+		Protocols: []CategoryRow{}, Categories: []CategoryRow{}}
+
+	raw, sampled, err := s.Sampling(ctx)
+	if err != nil {
+		return out, err
+	}
+	out.Sampling, out.Sampled = raw, sampled
+
+	senderCond := ""
+	args := []any{from, to}
+	if sender != "" {
+		args = append(args, sender)
+		senderCond = fmt.Sprintf(" AND sender=$%d", len(args))
+	}
+
+	// KPI：设备维度来自 ip 快照累计 counters。
+	err = s.pool.QueryRow(ctx, fmt.Sprintf(`SELECT
+			COALESCE(sum(bytes_in),0), COALESCE(sum(bytes_out),0), COALESCE(sum(bytes_total),0),
+			COALESCE(sum(pkts),0), COALESCE(sum(flows),0), COALESCE(max(conns_max),0),
+			COALESCE(max(rate_in_max),0), COALESCE(max(rate_out_max),0)
+		FROM %s WHERE kind='dev' AND bucket>=$1 AND bucket<$2%s`, table, senderCond), args...).
+		Scan(&out.KPI.BytesIn, &out.KPI.BytesOut, &out.KPI.BytesTotal, &out.KPI.Pkts,
+			&out.KPI.Flows, &out.KPI.PeakConns, &out.KPI.PeakInBps, &out.KPI.PeakOutBps)
+	if err != nil {
+		return out, fmt.Errorf("总览 KPI: %w", err)
+	}
+	secs := to.Sub(from).Seconds()
+	if secs > 0 {
+		out.KPI.AvgInBps = int64(float64(out.KPI.BytesIn) * 8 / secs)
+		out.KPI.AvgOutBps = int64(float64(out.KPI.BytesOut) * 8 / secs)
+	}
+
+	_ = s.pool.QueryRow(ctx, fmt.Sprintf(
+		`SELECT COALESCE(sum(flows),0) FROM %s WHERE kind='port' AND bucket>=$1 AND bucket<$2%s`,
+		table, senderCond), args...).Scan(&out.KPI.Sessions)
+	_ = s.pool.QueryRow(ctx, fmt.Sprintf(
+		`SELECT COALESCE(sum(flows),0) FROM %s WHERE kind='app' AND bucket>=$1 AND bucket<$2%s`,
+		table, senderCond), args...).Scan(&out.KPI.Flows)
+	_ = s.pool.QueryRow(ctx, fmt.Sprintf(
+		`SELECT count(DISTINCT app_id) FROM %s WHERE kind='app' AND bucket>=$1 AND bucket<$2%s`,
+		table, senderCond), args...).Scan(&out.KPI.Apps)
+	_ = s.pool.QueryRow(ctx, fmt.Sprintf(
+		`SELECT count(DISTINCT domain) FROM %s WHERE kind='domain' AND bucket>=$1 AND bucket<$2%s`,
+		table, senderCond), args...).Scan(&out.KPI.Domains)
+	_ = s.pool.QueryRow(ctx, fmt.Sprintf(
+		`SELECT count(DISTINCT dev) FROM %s WHERE kind='dev' AND bucket>=$1 AND bucket<$2%s`,
+		table, senderCond), args...).Scan(&out.KPI.Devices)
+
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM dns_events WHERE ts>=$1 AND ts<$2`,
+		from, to).Scan(&out.KPI.DNS); err != nil {
+		return out, fmt.Errorf("DNS 计数: %w", err)
+	}
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM traffic_events WHERE ts>=$1 AND ts<$2`,
+		from, to).Scan(&out.KPI.Traffic); err != nil {
+		return out, fmt.Errorf("traffic 计数: %w", err)
+	}
+
+	// 趋势：设备维度按桶聚合。
+	rows, err := s.pool.Query(ctx, fmt.Sprintf(`SELECT bucket,
+			COALESCE(sum(bytes_in),0), COALESCE(sum(bytes_out),0), COALESCE(max(conns_max),0)
+		FROM %s WHERE kind='dev' AND bucket>=$1 AND bucket<$2%s
+		GROUP BY bucket ORDER BY bucket`, table, senderCond), args...)
+	if err != nil {
+		return out, fmt.Errorf("趋势查询: %w", err)
+	}
+	for rows.Next() {
+		var p TrendPoint
+		if err := rows.Scan(&p.TS, &p.BytesIn, &p.BytesOut, &p.Conns); err != nil {
+			rows.Close()
+			return out, err
+		}
+		out.Trend = append(out.Trend, p)
+	}
+	rows.Close()
+
+	limit := 5
+	for _, spec := range []struct {
+		dim  string
+		dest *[]TopRow
+	}{{"app", &out.TopApps}, {"domain", &out.TopDomains}, {"peer", &out.TopPeers}, {"dev", &out.TopDevs}} {
+		r, err := s.Top(ctx, TopQuery{Dim: spec.dim, Metric: "bytes", From: from, To: to,
+			Sender: sender, Page: 1, Limit: limit})
+		if err != nil {
+			return out, err
+		}
+		*spec.dest = r.Rows
+	}
+
+	// 协议分布来自会话（flow 日志关闭时为空，UI 需提示）。
+	out.Protocols, err = s.categoryRows(ctx, table, "port", "proto", from, to, sender)
+	if err != nil {
+		return out, err
+	}
+	out.Categories, err = s.categoryRows(ctx, table, "app", "app_category", from, to, sender)
+	if err != nil {
+		return out, err
+	}
+	return out, nil
+}
+
+func (s *Store) categoryRows(ctx context.Context, table, kind, keyCol string, from, to time.Time, sender string) ([]CategoryRow, error) {
+	args := []any{from, to}
+	cond := ""
+	if sender != "" {
+		args = append(args, sender)
+		cond = fmt.Sprintf(" AND sender=$%d", len(args))
+	}
+	rows, err := s.pool.Query(ctx, fmt.Sprintf(`SELECT %s::text, COALESCE(sum(bytes_total),0)
+		FROM %s WHERE kind='%s' AND bucket>=$1 AND bucket<$2%s
+		GROUP BY %s ORDER BY 2 DESC LIMIT 20`, keyCol, table, kind, cond, keyCol), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CategoryRow{}
+	for rows.Next() {
+		var r CategoryRow
+		if err := rows.Scan(&r.Key, &r.BytesTotal); err != nil {
+			return nil, err
+		}
+		r.Label = r.Key
+		if keyCol == "proto" {
+			switch r.Key {
+			case "6":
+				r.Label = "TCP"
+			case "17":
+				r.Label = "UDP"
+			case "1":
+				r.Label = "ICMP"
+			}
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// ---------------------------------------------------------------- 会话
+
+type SessionFilter struct {
+	From, To time.Time
+	Sender   string
+	Dev      string
+	Peer     string
+	Domain   string
+	AppID    int64
+	Proto    int
+	Sport    int
+	Dport    int
+	MinBytes int64
+	CursorTS time.Time
+	CursorID int64
+	Limit    int
+}
+
+type SessionRow struct {
+	ID          int64     `json:"id"`
+	TS          time.Time `json:"ts"`
+	EndTS       *int64    `json:"end_ts,omitempty"`
+	Dev         string    `json:"dev"`
+	Peer        string    `json:"peer"`
+	IPVer       *int      `json:"ipver,omitempty"`
+	Proto       *int      `json:"proto,omitempty"`
+	Sport       *int      `json:"sport,omitempty"`
+	Dport       *int      `json:"dport,omitempty"`
+	AppID       *int64    `json:"app_id,omitempty"`
+	AppName     string    `json:"app_name,omitempty"`
+	AppNameZh   string    `json:"app_name_zh,omitempty"`
+	AppCategory string    `json:"app_category,omitempty"`
+	Domain      string    `json:"domain,omitempty"`
+	PktsC2S     *int64    `json:"pkts_c2s,omitempty"`
+	PktsS2C     *int64    `json:"pkts_s2c,omitempty"`
+	BytesC2S    *int64    `json:"bytes_c2s,omitempty"`
+	BytesS2C    *int64    `json:"bytes_s2c,omitempty"`
+	BytesTotal  *int64    `json:"bytes_total,omitempty"`
+	DurMS       *int64    `json:"dur_ms,omitempty"`
+	FirstSeenMS *int64    `json:"first_seen_ms,omitempty"`
+	LastSeenMS  *int64    `json:"last_seen_ms,omitempty"`
+	TCPState    *int      `json:"tcp_state,omitempty"`
+	RTTUS       *int      `json:"rtt_us,omitempty"`
+	ClntUS      *int      `json:"clnt_us,omitempty"`
+	MSS         *int      `json:"mss,omitempty"`
+	RetransC2S  *int      `json:"retrans_c2s,omitempty"`
+	RetransS2C  *int      `json:"retrans_s2c,omitempty"`
+	IfName      string    `json:"ifname,omitempty"`
+	Mac         string    `json:"mac,omitempty"`
+	Sender      string    `json:"sender"`
+}
+
+type SessionResult struct {
+	Rows       []SessionRow `json:"rows"`
+	NextCursor string       `json:"next_cursor"`
+	HasMore    bool         `json:"has_more"`
+}
+
+// Sessions 按 (ts,id) keyset 分页查询会话。
+func (s *Store) Sessions(ctx context.Context, f SessionFilter) (SessionResult, error) {
+	if f.Limit <= 0 {
+		f.Limit = 50
+	}
+	if f.Limit > 500 {
+		f.Limit = 500
+	}
+	args := []any{f.From, f.To}
+	conds := []string{"ts>=$1", "ts<$2"}
+	add := func(cond string, v any) {
+		args = append(args, v)
+		conds = append(conds, fmt.Sprintf(cond, len(args)))
+	}
+	if f.Sender != "" {
+		add("sender=$%d", f.Sender)
+	}
+	if f.Dev != "" {
+		add("dev=$%d", f.Dev)
+	}
+	if f.Peer != "" {
+		add("peer=$%d", f.Peer)
+	}
+	if f.Domain != "" {
+		add("domain ILIKE '%%'||$%d||'%%'", f.Domain)
+	}
+	if f.AppID > 0 {
+		add("app_id=$%d", f.AppID)
+	}
+	if f.Proto > 0 {
+		add("proto=$%d", f.Proto)
+	}
+	if f.Sport > 0 {
+		add("sport=$%d", f.Sport)
+	}
+	if f.Dport > 0 {
+		add("dport=$%d", f.Dport)
+	}
+	if f.MinBytes > 0 {
+		add("bytes_total>=$%d", f.MinBytes)
+	}
+	if !f.CursorTS.IsZero() && f.CursorID > 0 {
+		args = append(args, f.CursorTS, f.CursorID)
+		conds = append(conds, fmt.Sprintf("(ts,id)<($%d,$%d)", len(args)-1, len(args)))
+	}
+	args = append(args, f.Limit+1)
+	sql := fmt.Sprintf(`SELECT id, ts, end_ts, dev, peer, ipver, proto, sport, dport, app_id,
+			COALESCE(app_name,''), COALESCE(app_name_zh,''), COALESCE(app_category,''),
+			COALESCE(domain,''), pkts_c2s, pkts_s2c, bytes_c2s, bytes_s2c,
+			bytes_total, dur_ms, first_seen_ms, last_seen_ms, tcp_state, rtt_us, clnt_us, mss,
+			retrans_c2s, retrans_s2c, COALESCE(ifname,''), COALESCE(mac,''), sender
+		FROM flow_events WHERE %s ORDER BY ts DESC, id DESC LIMIT $%d`,
+		strings.Join(conds, " AND "), len(args))
+	rows, err := s.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return SessionResult{}, fmt.Errorf("会话查询: %w", err)
+	}
+	defer rows.Close()
+	res := SessionResult{Rows: []SessionRow{}}
+	for rows.Next() {
+		var r SessionRow
+		if err := rows.Scan(&r.ID, &r.TS, &r.EndTS, &r.Dev, &r.Peer, &r.IPVer, &r.Proto,
+			&r.Sport, &r.Dport, &r.AppID, &r.AppName, &r.AppNameZh, &r.AppCategory, &r.Domain,
+			&r.PktsC2S, &r.PktsS2C, &r.BytesC2S, &r.BytesS2C, &r.BytesTotal, &r.DurMS,
+			&r.FirstSeenMS, &r.LastSeenMS, &r.TCPState, &r.RTTUS, &r.ClntUS, &r.MSS,
+			&r.RetransC2S, &r.RetransS2C, &r.IfName, &r.Mac, &r.Sender); err != nil {
+			return res, err
+		}
+		res.Rows = append(res.Rows, r)
+	}
+	if err := rows.Err(); err != nil {
+		return res, err
+	}
+	if len(res.Rows) > f.Limit {
+		res.HasMore = true
+		res.Rows = res.Rows[:f.Limit]
+	}
+	return res, nil
+}
+
+// ---------------------------------------------------------------- DNS / 策略
+
+type DNSFilter struct {
+	From, To time.Time
+	Sender   string
+	Dev      string
+	QName    string
+	AppID    int64
+	QType    int
+	RCode    *int
+	CursorTS time.Time
+	CursorID int64
+	Limit    int
+}
+
+type DNSRow struct {
+	ID          int64     `json:"id"`
+	TS          time.Time `json:"ts"`
+	Dev         string    `json:"dev"`
+	Peer        string    `json:"peer"`
+	QName       string    `json:"qname"`
+	QType       *int      `json:"qtype,omitempty"`
+	A           string    `json:"a,omitempty"`
+	AppID       *int64    `json:"app_id,omitempty"`
+	AppName     string    `json:"app_name,omitempty"`
+	AppCategory string    `json:"app_category,omitempty"`
+	RCode       *int      `json:"rcode,omitempty"`
+	Mac         string    `json:"mac,omitempty"`
+	Sender      string    `json:"sender"`
+}
+
+type DNSResult struct {
+	Rows       []DNSRow `json:"rows"`
+	NextCursor string   `json:"next_cursor"`
+	HasMore    bool     `json:"has_more"`
+}
+
+func (s *Store) DNS(ctx context.Context, f DNSFilter) (DNSResult, error) {
+	if f.Limit <= 0 {
+		f.Limit = 50
+	}
+	if f.Limit > 500 {
+		f.Limit = 500
+	}
+	args := []any{f.From, f.To}
+	conds := []string{"ts>=$1", "ts<$2"}
+	add := func(cond string, v any) {
+		args = append(args, v)
+		conds = append(conds, fmt.Sprintf(cond, len(args)))
+	}
+	if f.Sender != "" {
+		add("sender=$%d", f.Sender)
+	}
+	if f.Dev != "" {
+		add("dev=$%d", f.Dev)
+	}
+	if f.QName != "" {
+		add("qname ILIKE '%%'||$%d||'%%'", f.QName)
+	}
+	if f.AppID > 0 {
+		add("app_id=$%d", f.AppID)
+	}
+	if f.QType > 0 {
+		add("qtype=$%d", f.QType)
+	}
+	if f.RCode != nil {
+		add("rcode=$%d", *f.RCode)
+	}
+	if !f.CursorTS.IsZero() && f.CursorID > 0 {
+		args = append(args, f.CursorTS, f.CursorID)
+		conds = append(conds, fmt.Sprintf("(ts,id)<($%d,$%d)", len(args)-1, len(args)))
+	}
+	args = append(args, f.Limit+1)
+	sql := fmt.Sprintf(`SELECT id, ts, dev, COALESCE(peer,''), qname, qtype, COALESCE(a,''), app_id,
+			COALESCE(app_name,''), COALESCE(app_category,''), rcode, COALESCE(mac,''), sender
+		FROM dns_events WHERE %s ORDER BY ts DESC, id DESC LIMIT $%d`,
+		strings.Join(conds, " AND "), len(args))
+	rows, err := s.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return DNSResult{}, fmt.Errorf("DNS 查询: %w", err)
+	}
+	defer rows.Close()
+	res := DNSResult{Rows: []DNSRow{}}
+	for rows.Next() {
+		var r DNSRow
+		if err := rows.Scan(&r.ID, &r.TS, &r.Dev, &r.Peer, &r.QName, &r.QType, &r.A,
+			&r.AppID, &r.AppName, &r.AppCategory, &r.RCode, &r.Mac, &r.Sender); err != nil {
+			return res, err
+		}
+		res.Rows = append(res.Rows, r)
+	}
+	if len(res.Rows) > f.Limit {
+		res.HasMore = true
+		res.Rows = res.Rows[:f.Limit]
+	}
+	return res, rows.Err()
+}
+
+type TrafficFilter struct {
+	From, To time.Time
+	Sender   string
+	Dev      string
+	Dst      string
+	Kind     string
+	Mode     string
+	PolicyID int
+	CursorTS time.Time
+	CursorID int64
+	Limit    int
+}
+
+type TrafficRow struct {
+	ID          int64     `json:"id"`
+	TS          time.Time `json:"ts"`
+	WallTime    string    `json:"time,omitempty"`
+	Kind        string    `json:"type,omitempty"`
+	Dev         string    `json:"dev"`
+	Dst         string    `json:"dst,omitempty"`
+	Sport       *int      `json:"sport,omitempty"`
+	Dport       *int      `json:"dport,omitempty"`
+	Proto       *int      `json:"proto,omitempty"`
+	AppName     string    `json:"appname,omitempty"`
+	AppCName    string    `json:"appcname,omitempty"`
+	PolicyID    *int      `json:"policy_id,omitempty"`
+	Description string    `json:"desc,omitempty"`
+	Mode        string    `json:"mode,omitempty"`
+	Sender      string    `json:"sender"`
+}
+
+type TrafficResult struct {
+	Rows       []TrafficRow `json:"rows"`
+	NextCursor string       `json:"next_cursor"`
+	HasMore    bool         `json:"has_more"`
+}
+
+func (s *Store) Traffic(ctx context.Context, f TrafficFilter) (TrafficResult, error) {
+	if f.Limit <= 0 {
+		f.Limit = 50
+	}
+	if f.Limit > 500 {
+		f.Limit = 500
+	}
+	args := []any{f.From, f.To}
+	conds := []string{"ts>=$1", "ts<$2"}
+	add := func(cond string, v any) {
+		args = append(args, v)
+		conds = append(conds, fmt.Sprintf(cond, len(args)))
+	}
+	if f.Sender != "" {
+		add("sender=$%d", f.Sender)
+	}
+	if f.Dev != "" {
+		add("dev=$%d", f.Dev)
+	}
+	if f.Dst != "" {
+		add("dst=$%d", f.Dst)
+	}
+	if f.Kind != "" {
+		add("kind=$%d", f.Kind)
+	}
+	if f.Mode != "" {
+		add("mode=$%d", f.Mode)
+	}
+	if f.PolicyID > 0 {
+		add("policy_id=$%d", f.PolicyID)
+	}
+	if !f.CursorTS.IsZero() && f.CursorID > 0 {
+		args = append(args, f.CursorTS, f.CursorID)
+		conds = append(conds, fmt.Sprintf("(ts,id)<($%d,$%d)", len(args)-1, len(args)))
+	}
+	args = append(args, f.Limit+1)
+	sql := fmt.Sprintf(`SELECT id, ts, COALESCE(wall_time,''), COALESCE(kind,''), dev, COALESCE(dst,''),
+			sport, dport, proto, COALESCE(appname,''), COALESCE(appcname,''), policy_id,
+			COALESCE(description,''), COALESCE(mode,''), sender
+		FROM traffic_events WHERE %s ORDER BY ts DESC, id DESC LIMIT $%d`,
+		strings.Join(conds, " AND "), len(args))
+	rows, err := s.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return TrafficResult{}, fmt.Errorf("traffic 查询: %w", err)
+	}
+	defer rows.Close()
+	res := TrafficResult{Rows: []TrafficRow{}}
+	for rows.Next() {
+		var r TrafficRow
+		if err := rows.Scan(&r.ID, &r.TS, &r.WallTime, &r.Kind, &r.Dev, &r.Dst, &r.Sport,
+			&r.Dport, &r.Proto, &r.AppName, &r.AppCName, &r.PolicyID, &r.Description,
+			&r.Mode, &r.Sender); err != nil {
+			return res, err
+		}
+		res.Rows = append(res.Rows, r)
+	}
+	if len(res.Rows) > f.Limit {
+		res.HasMore = true
+		res.Rows = res.Rows[:f.Limit]
+	}
+	return res, rows.Err()
+}
+
+// ---------------------------------------------------------------- 设备与质量
+
+type DeviceRow struct {
+	Sender             string          `json:"sender"`
+	SchemaVersion      *int            `json:"schema_version,omitempty"`
+	Engine             string          `json:"engine,omitempty"`
+	Rulepack           string          `json:"rulepack,omitempty"`
+	AppTopN            *int            `json:"app_top_n,omitempty"`
+	GeoIP              string          `json:"geoip,omitempty"`
+	Sampling           json.RawMessage `json:"sampling,omitempty"`
+	CapabilitiesByType json.RawMessage `json:"capabilities_by_type,omitempty"`
+	FirstSeen          time.Time       `json:"first_seen"`
+	LastSeen           time.Time       `json:"last_seen"`
+}
+
+func (s *Store) Devices(ctx context.Context) ([]DeviceRow, error) {
+	rows, err := s.pool.Query(ctx, `SELECT sender, schema_version, COALESCE(engine,''), COALESCE(rulepack,''),
+			app_top_n, COALESCE(geoip,''), sampling, capabilities_by_type, first_seen, last_seen
+		FROM devices ORDER BY sender`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DeviceRow{}
+	for rows.Next() {
+		var d DeviceRow
+		var sampling, caps []byte
+		if err := rows.Scan(&d.Sender, &d.SchemaVersion, &d.Engine, &d.Rulepack, &d.AppTopN,
+			&d.GeoIP, &sampling, &caps, &d.FirstSeen, &d.LastSeen); err != nil {
+			return nil, err
+		}
+		if len(sampling) > 0 {
+			d.Sampling = sampling
+		}
+		if len(caps) > 0 {
+			d.CapabilitiesByType = caps
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+type Quality struct {
+	Batches     int64        `json:"batches"`
+	Records     int64        `json:"records"`
+	Accepted    int64        `json:"accepted"`
+	Duplicates  int64        `json:"duplicates"`
+	Rejected    int64        `json:"rejected"`
+	Expired     int64        `json:"expired"`
+	LastBatchAt *time.Time   `json:"last_batch_at,omitempty"`
+	Devices     []QualityDev `json:"devices"`
+}
+
+type QualityDev struct {
+	Sender     string          `json:"sender"`
+	LastSeen   time.Time       `json:"last_seen"`
+	LagSeconds int64           `json:"lag_seconds"`
+	Rulepack   string          `json:"rulepack,omitempty"`
+	Sampling   json.RawMessage `json:"sampling,omitempty"`
+}
+
+func (s *Store) Quality(ctx context.Context, from, to time.Time) (Quality, error) {
+	q := Quality{Devices: []QualityDev{}}
+	err := s.pool.QueryRow(ctx, `SELECT count(*), COALESCE(sum(records_total),0),
+			COALESCE(sum(accepted),0), COALESCE(sum(duplicates),0), COALESCE(sum(rejected),0),
+			COALESCE(sum(expired),0), max(received_at)
+		FROM ingest_batches WHERE received_at>=$1 AND received_at<$2`, from, to).
+		Scan(&q.Batches, &q.Records, &q.Accepted, &q.Duplicates, &q.Rejected, &q.Expired, &q.LastBatchAt)
+	if err != nil {
+		return q, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT sender, last_seen, COALESCE(rulepack,''), sampling
+		FROM devices ORDER BY last_seen DESC`)
+	if err != nil {
+		return q, err
+	}
+	defer rows.Close()
+	now := time.Now().UTC()
+	for rows.Next() {
+		var d QualityDev
+		var sampling []byte
+		if err := rows.Scan(&d.Sender, &d.LastSeen, &d.Rulepack, &sampling); err != nil {
+			return q, err
+		}
+		d.LagSeconds = int64(now.Sub(d.LastSeen).Seconds())
+		if d.LagSeconds < 0 {
+			d.LagSeconds = 0
+		}
+		if len(sampling) > 0 {
+			d.Sampling = sampling
+		}
+		q.Devices = append(q.Devices, d)
+	}
+	return q, rows.Err()
+}

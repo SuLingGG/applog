@@ -1,0 +1,398 @@
+// Package api 提供 /api/v1 的 HTTP 接口。
+package api
+
+import (
+	"crypto/subtle"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/suling/applog/internal/config"
+	"github.com/suling/applog/internal/store"
+)
+
+// Server 是所有管理 API 的依赖集合。
+type Server struct {
+	cfg config.Config
+	st  *store.Store
+}
+
+// New 构造 API。
+func New(cfg config.Config, st *store.Store) *Server {
+	return &Server{cfg: cfg, st: st}
+}
+
+// Register 把路由注册到 mux。ingest 由 main 单独注册。
+func (s *Server) Register(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
+	mux.HandleFunc("GET /api/v1/auth/me", s.requireAuth(s.handleMe))
+	mux.HandleFunc("GET /api/v1/overview", s.requireAuth(s.handleOverview))
+	mux.HandleFunc("GET /api/v1/top", s.requireAuth(s.handleTop))
+	mux.HandleFunc("GET /api/v1/sessions", s.requireAuth(s.handleSessions))
+	mux.HandleFunc("GET /api/v1/dns", s.requireAuth(s.handleDNS))
+	mux.HandleFunc("GET /api/v1/traffic", s.requireAuth(s.handleTraffic))
+	mux.HandleFunc("GET /api/v1/devices", s.requireAuth(s.handleDevices))
+	mux.HandleFunc("GET /api/v1/quality", s.requireAuth(s.handleQuality))
+}
+
+// ---------------------------------------------------------------- 鉴权
+
+func (s *Server) requireAuth(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		token := bearer(r)
+		if token == "" {
+			writeErr(w, http.StatusUnauthorized, "缺少 Authorization: Bearer token")
+			return
+		}
+		if _, err := verifyToken(s.cfg.JWTSecret, token); err != nil {
+			writeErr(w, http.StatusUnauthorized, "登录已过期或 token 无效")
+			return
+		}
+		h(w, r)
+	}
+}
+
+func bearer(r *http.Request) string {
+	h := r.Header.Get("Authorization")
+	if len(h) > 7 && strings.EqualFold(h[:7], "bearer ") {
+		return strings.TrimSpace(h[7:])
+	}
+	return ""
+}
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON")
+		return
+	}
+	userOK := subtle.ConstantTimeCompare([]byte(req.Username), []byte(s.cfg.AdminUser)) == 1
+	passOK := subtle.ConstantTimeCompare([]byte(req.Password), []byte(s.cfg.AdminPass)) == 1
+	if !userOK || !passOK {
+		writeErr(w, http.StatusUnauthorized, "用户名或密码错误")
+		return
+	}
+	token, exp, err := signToken(s.cfg.JWTSecret, req.Username, "admin", s.cfg.TokenTTL)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "签发 token 失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"token":      token,
+		"expires_at": exp,
+		"user":       map[string]any{"username": req.Username, "role": "admin"},
+	})
+}
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
+	c, _ := verifyToken(s.cfg.JWTSecret, bearer(r))
+	writeJSON(w, http.StatusOK, map[string]any{"username": c.Sub, "role": c.Role})
+}
+
+// ---------------------------------------------------------------- 查询
+
+func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
+	from, to, err := parseRange(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	out, err := s.st.Overview(r.Context(), from, to, qstr(r, "sender"))
+	if err != nil {
+		log.Printf("总览查询失败: %v", err)
+		writeErr(w, http.StatusInternalServerError, "查询失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleTop(w http.ResponseWriter, r *http.Request) {
+	from, to, err := parseRange(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	dim := qstr(r, "dim")
+	if dim == "" {
+		dim = "app"
+	}
+	metric := qstr(r, "metric")
+	if metric == "" {
+		metric = "bytes"
+	}
+	page := qint(r, "page", 1)
+	limit := qint(r, "limit", 20)
+	out, err := s.st.Top(r.Context(), store.TopQuery{
+		Dim: dim, Metric: metric, From: from, To: to,
+		Sender: qstr(r, "sender"), Search: qstr(r, "search"),
+		Page: page, Limit: limit,
+	})
+	if err != nil {
+		log.Printf("Top 查询失败: %v", err)
+		writeErr(w, http.StatusInternalServerError, "查询失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
+	from, to, err := parseRange(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	curTS, curID, err := decodeCursor(qstr(r, "cursor"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	f := store.SessionFilter{
+		From: from, To: to, Sender: qstr(r, "sender"),
+		Dev: qstr(r, "dev"), Peer: qstr(r, "peer"), Domain: qstr(r, "domain"),
+		AppID: qint64(r, "app_id", 0), Proto: qint(r, "proto", 0),
+		Sport: qint(r, "sport", 0), Dport: qint(r, "dport", 0),
+		MinBytes: qint64(r, "min_bytes", 0),
+		CursorTS: curTS, CursorID: curID, Limit: qint(r, "limit", 50),
+	}
+	out, err := s.st.Sessions(r.Context(), f)
+	if err != nil {
+		log.Printf("会话查询失败: %v", err)
+		writeErr(w, http.StatusInternalServerError, "查询失败")
+		return
+	}
+	if out.HasMore && len(out.Rows) > 0 {
+		last := out.Rows[len(out.Rows)-1]
+		out.NextCursor = encodeCursor(last.TS, last.ID)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleDNS(w http.ResponseWriter, r *http.Request) {
+	from, to, err := parseRange(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	curTS, curID, err := decodeCursor(qstr(r, "cursor"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	f := store.DNSFilter{
+		From: from, To: to, Sender: qstr(r, "sender"), Dev: qstr(r, "dev"),
+		QName: qstr(r, "qname"), AppID: qint64(r, "app_id", 0),
+		QType: qint(r, "qtype", 0), RCode: qintPtr(r, "rcode"),
+		CursorTS: curTS, CursorID: curID, Limit: qint(r, "limit", 50),
+	}
+	out, err := s.st.DNS(r.Context(), f)
+	if err != nil {
+		log.Printf("DNS 查询失败: %v", err)
+		writeErr(w, http.StatusInternalServerError, "查询失败")
+		return
+	}
+	if out.HasMore && len(out.Rows) > 0 {
+		last := out.Rows[len(out.Rows)-1]
+		out.NextCursor = encodeCursor(last.TS, last.ID)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleTraffic(w http.ResponseWriter, r *http.Request) {
+	from, to, err := parseRange(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	curTS, curID, err := decodeCursor(qstr(r, "cursor"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	f := store.TrafficFilter{
+		From: from, To: to, Sender: qstr(r, "sender"), Dev: qstr(r, "dev"),
+		Dst: qstr(r, "dst"), Kind: qstr(r, "type"), Mode: qstr(r, "mode"),
+		PolicyID: qint(r, "policy_id", 0), CursorTS: curTS, CursorID: curID,
+		Limit: qint(r, "limit", 50),
+	}
+	out, err := s.st.Traffic(r.Context(), f)
+	if err != nil {
+		log.Printf("traffic 查询失败: %v", err)
+		writeErr(w, http.StatusInternalServerError, "查询失败")
+		return
+	}
+	if out.HasMore && len(out.Rows) > 0 {
+		last := out.Rows[len(out.Rows)-1]
+		out.NextCursor = encodeCursor(last.TS, last.ID)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.st.Devices(r.Context())
+	if err != nil {
+		log.Printf("设备查询失败: %v", err)
+		writeErr(w, http.StatusInternalServerError, "查询失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"rows": rows})
+}
+
+func (s *Server) handleQuality(w http.ResponseWriter, r *http.Request) {
+	from, to, err := parseRange(r)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	out, err := s.st.Quality(r.Context(), from, to)
+	if err != nil {
+		log.Printf("质量查询失败: %v", err)
+		writeErr(w, http.StatusInternalServerError, "查询失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// ---------------------------------------------------------------- 参数解析
+
+const defaultRange = 24 * time.Hour
+
+func parseRange(r *http.Request) (time.Time, time.Time, error) {
+	now := time.Now().UTC()
+	to := now
+	from := to.Add(-defaultRange)
+	if v := qstr(r, "to"); v != "" {
+		t, err := parseTime(v)
+		if err != nil {
+			return from, to, fmt.Errorf("to 参数非法: %v", err)
+		}
+		to = t
+	}
+	if v := qstr(r, "from"); v != "" {
+		t, err := parseTime(v)
+		if err != nil {
+			return from, to, fmt.Errorf("from 参数非法: %v", err)
+		}
+		from = t
+	}
+	if !from.Before(to) {
+		return from, to, fmt.Errorf("from 必须早于 to")
+	}
+	if from.Year() < 2000 || to.Year() > 2100 {
+		return from, to, fmt.Errorf("时间范围非法")
+	}
+	return from, to, nil
+}
+
+func parseTime(s string) (time.Time, error) {
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t.UTC(), nil
+	}
+	if t, err := time.Parse("2006-01-02 15:04:05", s); err == nil {
+		return t.UTC(), nil
+	}
+	if t, err := time.Parse("2006-01-02", s); err == nil {
+		return t.UTC(), nil
+	}
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+		if n > 1e12 { // 毫秒
+			return time.UnixMilli(n).UTC(), nil
+		}
+		return time.Unix(n, 0).UTC(), nil
+	}
+	return time.Time{}, fmt.Errorf("无法解析时间 %q", s)
+}
+
+func qstr(r *http.Request, key string) string {
+	return strings.TrimSpace(r.URL.Query().Get(key))
+}
+
+func qint(r *http.Request, key string, def int) int {
+	v := qstr(r, key)
+	if v == "" {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return def
+	}
+	return n
+}
+
+func qint64(r *http.Request, key string, def int64) int64 {
+	v := qstr(r, key)
+	if v == "" {
+		return def
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return def
+	}
+	return n
+}
+
+func qintPtr(r *http.Request, key string) *int {
+	v := qstr(r, key)
+	if v == "" {
+		return nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return nil
+	}
+	return &n
+}
+
+// ---------------------------------------------------------------- 输出
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+// SPAHandler 提供 web/dist 静态文件，未知路径回退 index.html。
+func SPAHandler(root string) http.Handler {
+	fs := http.FileServer(http.Dir(root))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/v1/") {
+			http.NotFound(w, r)
+			return
+		}
+		p := strings.TrimPrefix(strings.TrimSuffix(r.URL.Path, "/"), "/")
+		if p == "" {
+			http.ServeFile(w, r, root+"/index.html")
+			return
+		}
+		if strings.Contains(p, "..") {
+			http.NotFound(w, r)
+			return
+		}
+		if fileExists(root + "/" + p) {
+			if strings.Contains(r.URL.Path, "/assets/") {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
+			fs.ServeHTTP(w, r)
+			return
+		}
+		http.ServeFile(w, r, root+"/index.html")
+	})
+}
+
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
+}

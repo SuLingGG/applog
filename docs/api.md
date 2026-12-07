@@ -1,0 +1,130 @@
+# applog API 契约（第一轮）
+
+所有 `/api/v1/*` 需要 `Authorization: Bearer <token>`。时间为 RFC3339 或 epoch 秒；
+缺省 `from=now-24h`、`to=now`。时间一律按 UTC 处理。
+
+## 认证
+
+### POST /api/v1/auth/login
+
+```json
+{"username":"admin","password":"admin"}
+```
+
+→ `200 {"token":"...","expires_at":"2026-12-09T00:00:00Z","user":{"username":"admin","role":"admin"}}`
+→ `401 {"error":"invalid credentials"}`
+
+### GET /api/v1/auth/me
+
+→ `{"username":"admin","role":"admin"}`
+
+## 总览
+
+### GET /api/v1/overview?from=&to=&sender=
+
+```json
+{
+  "from": "2026-12-08T00:00:00Z",
+  "to": "2026-12-09T00:00:00Z",
+  "interval": "hour",
+  "sampling": {"flow": 1, "dns": 1, "flow_min_bytes": 0},
+  "sampled": false,
+  "kpi": {
+    "bytes_in": 0, "bytes_out": 0, "bytes_total": 0,
+    "pkts": 0, "flows": 0, "sessions": 0, "dns": 0, "traffic": 0,
+    "devices": 0, "apps": 0, "domains": 0,
+    "peak_in_bps": 0, "peak_out_bps": 0, "avg_in_bps": 0, "avg_out_bps": 0,
+    "peak_conns": 0
+  },
+  "trend": [{"ts": "2026-12-08T00:00:00Z", "bytes_in": 0, "bytes_out": 0, "conns": 0}],
+  "top_apps": [{"key": "537", "label": "网易邮箱", "app_id": 537,
+                "bytes_in": 194, "bytes_out": 130, "bytes_total": 324,
+                "pkts": 0, "flows": 0, "conns_max": 0,
+                "rate_in_max": 0, "rate_out_max": 0, "samples": 1}],
+  "top_domains": [], "top_peers": [], "top_devs": [],
+  "protocols": [{"key": "6", "label": "TCP", "bytes_total": 0}]
+}
+```
+
+采样：`sampling` 来自 `meta.sampling`；`sampled=true` 时 UI 必须标注“采样数据，非全量”。
+
+## Top 排名
+
+### GET /api/v1/top
+
+参数：
+
+| 参数 | 取值 |
+|---|---|
+| `dim` | `app` `domain` `peer` `dev` `port` |
+| `metric` | `bytes`(默认) `bytes_in` `bytes_out` `pkts` `flows` `conns` `rate` |
+| `from` `to` `sender` | 同上 |
+| `search` | 名称/IP 模糊过滤 |
+| `page` | 1 起，默认 1 |
+| `limit` | 默认 20，最大 200 |
+
+```json
+{"total": 2, "page": 1, "limit": 20,
+ "rows": [{"key": "537", "label": "网易邮箱", "app_id": 537,
+           "bytes_total": 324,
+           "pkts": 2, "flows": 1, "conns_max": 0,
+           "rate_in_max": 0, "rate_out_max": 0, "samples": 1}]}
+```
+
+`bytes_in` / `bytes_out` **只有 `dev` / `peer` / `port` 维度存在**。`app` / `domain`
+快照本身没有分方向字节，字段会省略，UI 显示“—”，不能当成 0。
+
+## 会话
+
+### GET /api/v1/sessions
+
+参数：`from` `to` `sender` `dev` `peer` `domain` `app_id` `proto` `sport` `dport`
+`min_bytes` `limit`(默认 50) `cursor`（上一页返回的 `next_cursor`）。
+
+```json
+{"rows": [{"id": 1, "ts": "2026-12-08T06:29:13Z", "end_ts": 1796682553,
+           "dev": "192.168.1.101", "peer": "220.181.12.1", "ipver": 4,
+           "proto": 6, "sport": 50001, "dport": 80,
+           "app_id": 537, "app_name": "163shandianyou", "app_name_zh": "网易邮箱",
+           "app_category": "1", "domain": "mail.126.com",
+           "pkts_c2s": 1, "pkts_s2c": 1, "bytes_c2s": 130, "bytes_s2c": 194,
+           "bytes_total": 324, "dur_ms": 3000,
+           "first_seen_ms": 1001000, "last_seen_ms": 1004000,
+           "tcp_state": 3, "rtt_us": 0, "clnt_us": 0, "mss": 0,
+           "retrans_c2s": 0, "retrans_s2c": 0, "ifname": "", "mac": "",
+           "sender": "a1d23ca8e06b"}],
+ "next_cursor": "", "has_more": false}
+```
+
+keyset 分页：`next_cursor` 是不透明字符串，原样回传即可。
+
+## DNS / 策略事件
+
+`GET /api/v1/dns` 参数 `from to sender dev qname qtype rcode app_id limit cursor`，
+返回 `{"rows":[...],"next_cursor":"","has_more":false}`。
+
+`GET /api/v1/traffic` 参数 `from to sender dev dst type mode policy_id limit cursor`，
+字段与 `traffic` 记录一致。
+
+## 设备 / 质量
+
+`GET /api/v1/devices` → `{"rows":[{"sender":"...","schema_version":2,"engine":"1.0.0",
+"rulepack":"...","app_top_n":8,"geoip":"...","sampling":{...},
+"capabilities_by_type":{...},"first_seen":"...","last_seen":"..."}]}`
+
+`GET /api/v1/quality?from&to` → `{"batches":0,"records":0,"accepted":0,
+"duplicates":0,"rejected":0,"expired":0,"last_batch_at":null,
+"devices":[{"sender":"...","last_seen":"...","lag_seconds":0}]}`
+
+## ingest
+
+`POST /v1/ingest`，`Content-Type: application/x-ndjson`，可选 `Content-Encoding: gzip`，
+`Authorization: Bearer <APPLOG_INGEST_TOKEN>`。每行一个 JSON 记录。
+
+```json
+{"accepted": 8, "duplicates": 0, "rejected": 0, "expired": 0, "batch_id": 12}
+```
+
+- 只在事务提交后返回 `200`；数据库失败返回 `500`，appdpi 会保留 spool 重试。
+- 同 `(sender, boot, t, seq)` 重复投递返回 200，`duplicates` 增加，不重复计数。
+- 解析失败/超保留期的行进入 `ingest_errors` 或计为 `expired`，不阻塞整批。

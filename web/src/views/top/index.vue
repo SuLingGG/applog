@@ -1,0 +1,418 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from "vue";
+import { useRouter } from "vue-router";
+import TimeRange from "@/components/TimeRange/index.vue";
+import {
+  getDevices,
+  getTop,
+  type DeviceRow,
+  type TopDim,
+  type TopMetric,
+  type TopRow
+} from "@/api/applog";
+import {
+  formatBytes,
+  formatNumber,
+  formatRate,
+  presetRange,
+  type TimePreset
+} from "@/utils/time";
+
+defineOptions({ name: "TopRank" });
+
+const router = useRouter();
+const loading = ref(false);
+const devices = ref<DeviceRow[]>([]);
+const rows = ref<TopRow[]>([]);
+const total = ref(0);
+const page = ref(1);
+const pageSize = ref(20);
+const preset = ref<TimePreset>("24h");
+const range = ref(presetRange("24h"));
+
+const filters = reactive({
+  dim: "app" as TopDim,
+  metric: "bytes" as TopMetric,
+  sender: "",
+  search: ""
+});
+
+const dimOptions: Array<{ label: string; value: TopDim }> = [
+  { label: "应用", value: "app" },
+  { label: "域名", value: "domain" },
+  { label: "对端", value: "peer" },
+  { label: "设备", value: "dev" },
+  { label: "端口", value: "port" }
+];
+
+const metricOptions: Array<{ label: string; value: TopMetric }> = [
+  { label: "总流量", value: "bytes" },
+  { label: "上行流量", value: "bytes_in" },
+  { label: "下行流量", value: "bytes_out" },
+  { label: "包数", value: "pkts" },
+  { label: "流数", value: "flows" },
+  { label: "连接数", value: "conns" },
+  { label: "速率", value: "rate" }
+];
+
+const senders = computed(() =>
+  devices.value.map(item => ({
+    label: item.sender || "未知 sender",
+    value: item.sender
+  }))
+);
+
+const dimTitle = computed(
+  () => dimOptions.find(item => item.value === filters.dim)?.label ?? "维度"
+);
+
+const availableMetrics = computed(() => {
+  if (filters.dim === "app" || filters.dim === "domain") {
+    return metricOptions.filter(
+      item => item.value !== "bytes_in" && item.value !== "bytes_out"
+    );
+  }
+  return metricOptions;
+});
+
+const metricTitle = computed(
+  () => metricOptions.find(item => item.value === filters.metric)?.label ?? "指标"
+);
+
+const totalLabel = computed(() => `共 ${formatNumber(total.value)} 条`);
+
+async function loadDevices() {
+  try {
+    const res = await getDevices();
+    devices.value = res?.rows ?? [];
+  } catch {
+    devices.value = [];
+  }
+}
+
+async function loadTop() {
+  loading.value = true;
+  try {
+    const res = await getTop({
+      dim: filters.dim,
+      metric: filters.metric,
+      from: range.value.from,
+      to: range.value.to,
+      sender: filters.sender,
+      search: filters.search,
+      page: page.value,
+      limit: pageSize.value
+    });
+    rows.value = res?.rows ?? [];
+    total.value = Number(res?.total ?? 0);
+  } catch {
+    rows.value = [];
+    total.value = 0;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function search() {
+  page.value = 1;
+  loadTop();
+}
+
+function handleTimeChange(payload: {
+  preset: TimePreset;
+  from: string;
+  to: string;
+}) {
+  preset.value = payload.preset;
+  range.value = { from: payload.from, to: payload.to };
+  search();
+}
+
+function handleDimChange() {
+  if (!availableMetrics.value.some(item => item.value === filters.metric)) {
+    filters.metric = "bytes";
+  }
+  search();
+}
+
+function handleMetricChange() {
+  search();
+}
+
+function handlePageChange(payload: { currentPage: number; pageSize: number }) {
+  page.value = payload.currentPage;
+  pageSize.value = payload.pageSize;
+  loadTop();
+}
+
+function goSessions(row: TopRow) {
+  const query: Record<string, string> = {
+    from: range.value.from,
+    to: range.value.to
+  };
+  if (filters.sender) query.sender = filters.sender;
+  switch (filters.dim) {
+    case "app":
+      query.app_id = String(row.app_id ?? row.key);
+      break;
+    case "domain":
+      query.domain = row.label || row.key;
+      break;
+    case "peer":
+      query.peer = row.label || row.key;
+      break;
+    case "dev":
+      query.dev = row.label || row.key;
+      break;
+    case "port":
+      query.dport = row.label || row.key;
+      break;
+  }
+  router.push({ path: "/sessions", query });
+}
+
+function handleCellClick(params: { row: TopRow; column: { field?: string } }) {
+  if (!params?.row) return;
+  goSessions(params.row);
+}
+
+onMounted(async () => {
+  await loadDevices();
+  await loadTop();
+});
+</script>
+
+<template>
+  <div class="top-page">
+    <div class="page-head">
+      <div>
+        <h2 class="page-title">Top 排名</h2>
+        <p class="page-subtitle">
+          维度：{{ dimTitle }} · 指标：{{ metricTitle }} · {{ totalLabel }}
+        </p>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <TimeRange v-model="preset" @change="handleTimeChange" />
+      <el-select
+        v-model="filters.dim"
+        class="dim-select"
+        placeholder="维度"
+        @change="handleDimChange"
+      >
+        <el-option
+          v-for="item in dimOptions"
+          :key="item.value"
+          :label="item.label"
+          :value="item.value"
+        />
+      </el-select>
+      <el-select
+        v-model="filters.metric"
+        class="dim-select"
+        placeholder="指标"
+        @change="handleMetricChange"
+      >
+        <el-option
+          v-for="item in availableMetrics"
+          :key="item.value"
+          :label="item.label"
+          :value="item.value"
+        />
+      </el-select>
+      <el-select
+        v-model="filters.sender"
+        class="sender-select"
+        clearable
+        filterable
+        placeholder="全部设备"
+        @change="search"
+      >
+        <el-option
+          v-for="item in senders"
+          :key="item.value"
+          :label="item.label"
+          :value="item.value"
+        />
+      </el-select>
+      <el-input
+        v-model="filters.search"
+        class="search-input"
+        clearable
+        placeholder="搜索名称 / IP"
+        @keyup.enter="search"
+        @clear="search"
+      />
+      <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+    </div>
+
+    <el-card shadow="never" class="table-card">
+      <div class="table-fill">
+      <vxe-table
+        :data="rows"
+        :loading="loading"
+        border
+        show-overflow
+        height="100%"
+        size="medium"
+        :row-config="{ isHover: true, isCurrent: true }"
+        :sort-config="{ trigger: 'cell', remote: false }"
+        empty-text="暂无数据"
+        @cell-click="handleCellClick"
+      >
+        <vxe-column type="seq" width="60" title="#" />
+        <vxe-column field="label" :title="dimTitle" min-width="180">
+          <template #default="{ row }">
+            <span class="row-label">{{ row.label || row.key || "-" }}</span>
+          </template>
+        </vxe-column>
+        <vxe-column
+          v-if="filters.dim === 'app'"
+          field="app_id"
+          title="App ID"
+          width="100"
+          align="right"
+        />
+        <vxe-column field="bytes_in" title="上行" width="120" align="right" sortable>
+          <template #default="{ row }">{{ formatBytes(row.bytes_in) }}</template>
+        </vxe-column>
+        <vxe-column field="bytes_out" title="下行" width="120" align="right" sortable>
+          <template #default="{ row }">{{ formatBytes(row.bytes_out) }}</template>
+        </vxe-column>
+        <vxe-column field="bytes_total" title="总流量" width="130" align="right" sortable>
+          <template #default="{ row }">{{ formatBytes(row.bytes_total) }}</template>
+        </vxe-column>
+        <vxe-column field="pkts" title="包数" width="100" align="right" sortable>
+          <template #default="{ row }">{{ formatNumber(row.pkts) }}</template>
+        </vxe-column>
+        <vxe-column field="flows" title="流数" width="100" align="right" sortable>
+          <template #default="{ row }">{{ formatNumber(row.flows) }}</template>
+        </vxe-column>
+        <vxe-column field="conns_max" title="连接数" width="100" align="right" sortable>
+          <template #default="{ row }">{{ formatNumber(row.conns_max) }}</template>
+        </vxe-column>
+        <vxe-column field="rate_in_max" title="峰值上行速率" width="140" align="right" sortable>
+          <template #default="{ row }">{{ formatRate(row.rate_in_max) }}</template>
+        </vxe-column>
+        <vxe-column field="rate_out_max" title="峰值下行速率" width="140" align="right" sortable>
+          <template #default="{ row }">{{ formatRate(row.rate_out_max) }}</template>
+        </vxe-column>
+        <vxe-column field="samples" title="采样数" width="100" align="right" />
+        <vxe-column title="操作" width="120" fixed="right" align="center">
+          <template #default="{ row }">
+            <el-button link type="primary" @click.stop="goSessions(row)">
+              查看会话
+            </el-button>
+          </template>
+        </vxe-column>
+      </vxe-table>
+      </div>
+
+      <div class="pager-wrap">
+        <vxe-pager
+          :current-page="page"
+          :page-size="pageSize"
+          :total="total"
+          :page-sizes="[20, 50, 100, 200]"
+          :layouts="['Total', 'Sizes', 'PrevPage', 'JumpNumber', 'NextPage']"
+          @page-change="handlePageChange"
+        />
+      </div>
+    </el-card>
+  </div>
+</template>
+
+<style scoped>
+.top-page {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--app-header-height, 81px));
+  padding: 8px 16px 0;
+  box-sizing: border-box;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.page-subtitle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+
+.dim-select {
+  width: 140px;
+}
+
+.sender-select {
+  width: 220px;
+}
+
+.search-input {
+  width: 220px;
+}
+
+.table-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 8px 8px 0 0;
+}
+
+.table-card :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+.table-fill {
+  flex: 1;
+  min-height: 0;
+}
+
+.row-label {
+  color: var(--el-color-primary);
+  cursor: pointer;
+}
+
+.pager-wrap {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 12px;
+}
+
+@media (width <= 768px) {
+  .dim-select,
+  .sender-select,
+  .search-input {
+    width: 100%;
+  }
+}
+</style>
