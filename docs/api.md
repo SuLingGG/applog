@@ -66,10 +66,13 @@
 ```json
 {"total": 2, "page": 1, "limit": 20,
  "rows": [{"key": "537", "label": "网易邮箱", "app_id": 537,
-           "bytes_in": 194, "bytes_out": 130, "bytes_total": 324,
+           "bytes_total": 324,
            "pkts": 2, "flows": 1, "conns_max": 0,
            "rate_in_max": 0, "rate_out_max": 0, "samples": 1}]}
 ```
+
+`bytes_in` / `bytes_out` **只有 `dev` / `peer` / `port` 维度存在**。`app` / `domain`
+快照本身没有分方向字节，字段会省略，UI 显示“—”，不能当成 0。
 
 ## 会话
 
