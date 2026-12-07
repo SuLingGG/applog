@@ -7,3 +7,4 @@ web/dist/
 web/.vite/
 deploy/certs/*.pem
 deploy/certs/*.key
+deploy/certs/*.crt
