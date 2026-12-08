@@ -70,19 +70,11 @@ watch(
 
 <template>
   <div class="time-range">
-    <el-radio-group
+    <el-segmented
       :model-value="preset"
-      size="default"
+      :options="TIME_PRESETS"
       @change="handlePreset($event as TimePreset)"
-    >
-      <el-radio-button
-        v-for="item in TIME_PRESETS"
-        :key="item.value"
-        :value="item.value"
-      >
-        {{ item.label }}
-      </el-radio-button>
-    </el-radio-group>
+    />
     <el-date-picker
       v-if="preset === 'custom'"
       v-model="customValue"

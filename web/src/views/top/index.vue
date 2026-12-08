@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import TimeRange from "@/components/TimeRange/index.vue";
+import AppPager from "@/components/AppPager/index.vue";
 import {
   getDevices,
   getTop,
@@ -184,75 +185,66 @@ onMounted(async () => {
 
 <template>
   <div class="top-page">
-    <div class="page-head">
-      <div>
-        <h2 class="page-title">Top 排名</h2>
-        <p class="page-subtitle">
-          维度：{{ dimTitle }} · 指标：{{ metricTitle }} · {{ totalLabel }}
-        </p>
+<div class="filter-bar">
+        <TimeRange v-model="preset" @change="handleTimeChange" />
+        <el-select
+          v-model="filters.dim"
+          class="dim-select"
+          placeholder="维度"
+          @change="handleDimChange"
+        >
+          <el-option
+            v-for="item in dimOptions"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
+        <el-select
+          v-model="filters.metric"
+          class="dim-select"
+          placeholder="指标"
+          @change="handleMetricChange"
+        >
+          <el-option
+            v-for="item in availableMetrics"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
+        <el-select
+          v-model="filters.sender"
+          class="sender-select"
+          clearable
+          filterable
+          placeholder="全部设备"
+          @change="search"
+        >
+          <el-option
+            v-for="item in senders"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
+        <el-input
+          v-model="filters.search"
+          class="search-input"
+          clearable
+          placeholder="搜索名称 / IP"
+          @keyup.enter="search"
+          @clear="search"
+        />
+        <el-button type="primary" :loading="loading" @click="search">查询</el-button>
       </div>
-    </div>
-
-    <div class="filter-bar">
-      <TimeRange v-model="preset" @change="handleTimeChange" />
-      <el-select
-        v-model="filters.dim"
-        class="dim-select"
-        placeholder="维度"
-        @change="handleDimChange"
-      >
-        <el-option
-          v-for="item in dimOptions"
-          :key="item.value"
-          :label="item.label"
-          :value="item.value"
-        />
-      </el-select>
-      <el-select
-        v-model="filters.metric"
-        class="dim-select"
-        placeholder="指标"
-        @change="handleMetricChange"
-      >
-        <el-option
-          v-for="item in availableMetrics"
-          :key="item.value"
-          :label="item.label"
-          :value="item.value"
-        />
-      </el-select>
-      <el-select
-        v-model="filters.sender"
-        class="sender-select"
-        clearable
-        filterable
-        placeholder="全部设备"
-        @change="search"
-      >
-        <el-option
-          v-for="item in senders"
-          :key="item.value"
-          :label="item.label"
-          :value="item.value"
-        />
-      </el-select>
-      <el-input
-        v-model="filters.search"
-        class="search-input"
-        clearable
-        placeholder="搜索名称 / IP"
-        @keyup.enter="search"
-        @clear="search"
-      />
-      <el-button type="primary" :loading="loading" @click="search">查询</el-button>
-    </div>
 
     <el-card shadow="never" class="table-card">
+
       <div class="table-fill">
       <vxe-table
         :data="rows"
         :loading="loading"
-        border
         show-overflow
         height="100%"
         size="medium"
@@ -309,16 +301,16 @@ onMounted(async () => {
       </vxe-table>
       </div>
 
-      <div class="pager-wrap">
-        <vxe-pager
-          :current-page="page"
-          :page-size="pageSize"
-          :total="total"
-          :page-sizes="[20, 50, 100, 200]"
-          :layouts="['Total', 'Sizes', 'PrevPage', 'JumpNumber', 'NextPage']"
-          @page-change="handlePageChange"
-        />
-      </div>
+      <AppPager
+        :page="page"
+        :page-size="pageSize"
+        :total="total"
+        :page-sizes="[20, 50, 100, 200]"
+        @prev="handlePageChange({ currentPage: page - 1, pageSize })"
+        @next="handlePageChange({ currentPage: page + 1, pageSize })"
+        @page-change="p => handlePageChange({ currentPage: p, pageSize })"
+        @size-change="size => handlePageChange({ currentPage: 1, pageSize: size })"
+      />
     </el-card>
   </div>
 </template>
@@ -327,8 +319,10 @@ onMounted(async () => {
 .top-page {
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - var(--app-header-height, 81px));
-  padding: 8px 16px 0;
+  gap: 12px;
+  height: calc(100vh - var(--app-header-height, 56px));
+  overflow: hidden;
+  padding: 16px;
   box-sizing: border-box;
 }
 
@@ -342,14 +336,21 @@ onMounted(async () => {
 
 .page-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 24px;
   font-weight: 600;
 }
 
+.page-head > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
 .page-subtitle {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+  margin: 0;
+  font-size: 13px;
+  color: var(--app-muted);
 }
 
 .filter-bar {
@@ -361,7 +362,7 @@ onMounted(async () => {
   margin-bottom: 14px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  border-radius: 12px;
 }
 
 .dim-select {
@@ -381,7 +382,7 @@ onMounted(async () => {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  border-radius: 8px 8px 0 0;
+  border-radius: 12px;
 }
 
 .table-card :deep(.el-card__body) {
@@ -400,12 +401,6 @@ onMounted(async () => {
 .row-label {
   color: var(--el-color-primary);
   cursor: pointer;
-}
-
-.pager-wrap {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 12px;
 }
 
 @media (width <= 768px) {

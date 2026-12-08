@@ -1,0 +1,519 @@
+/**
+ * applog 视觉基调：参考 doona 面板的暖白底、青绿强调、圆角卡片。
+ * 只覆盖 Element Plus / pure-admin 的少量变量，不重写组件结构。
+ */
+:root {
+  /* Ant Design 5 的 base/surface 分层：页面 #f0f2f5、卡片纯白，避免背景和卡片糊在一起。 */
+  --app-bg: #f0f2f5;
+  --app-card: #ffffff;
+  --app-card-soft: #fafafa;
+  --app-border: #e8e8e8;
+  --app-text: #1f1f1f;
+  --app-muted: #737373;
+  --app-text-secondary: #595959;
+  --app-primary: #1677ff;
+  --app-accent: #faad14;
+
+  --el-color-primary: #1677ff;
+  --el-color-primary-light-3: #4096ff;
+  --el-color-primary-light-5: #69b1ff;
+  --el-color-primary-light-7: #91caff;
+  --el-color-primary-light-8: #bae0ff;
+  --el-color-primary-light-9: #e6f4ff;
+  --el-color-primary-dark-2: #0958d9;
+  --el-color-success: #52c41a;
+  --el-color-warning: #faad14;
+  --el-color-danger: #ff4d4f;
+  --el-color-error: #ff4d4f;
+
+  --el-bg-color-page: var(--app-bg);
+  --el-bg-color: var(--app-card);
+  --el-bg-color-overlay: var(--app-card);
+  --el-fill-color-blank: var(--app-card);
+  --el-border-color-lighter: var(--app-border);
+  --el-border-color-light: var(--app-border);
+  --el-border-color: #d9d9d9;
+  --el-border-radius-base: 8px;
+  --el-text-color-primary: var(--app-text);
+  --el-text-color-regular: #434343;
+  --el-text-color-secondary: var(--app-muted);
+  --el-box-shadow-light: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+
+html.dark {
+  --app-bg: #1b1f1d;
+  --app-card: #242a27;
+  --app-card-soft: #2b322e;
+  --app-border: #343c38;
+  --app-text: #e9eeea;
+  --app-muted: #9aa5a0;
+  --el-bg-color-page: var(--app-bg);
+  --el-bg-color: var(--app-card);
+  --el-bg-color-overlay: var(--app-card);
+  --el-border-color-lighter: var(--app-border);
+  --el-text-color-primary: var(--app-text);
+  --el-text-color-regular: #c6d0cb;
+  --el-text-color-secondary: var(--app-muted);
+}
+
+body {
+  color: var(--app-text);
+}
+
+/* 卡片：大圆角、暖色细边、轻阴影 */
+.el-card {
+  --el-card-border-radius: 12px;
+  --el-card-padding: 18px;
+  background: var(--app-card);
+  border-color: var(--app-border);
+  box-shadow:
+    0 1px 2px rgb(38 32 22 / 4%),
+    0 8px 22px rgb(38 32 22 / 5%);
+}
+
+.el-card__header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.el-card__body {
+  padding: 16px 18px;
+}
+
+/* 标题与次级文字 */
+.page-title,
+.panel-title {
+  color: var(--app-text);
+  letter-spacing: -0.01em;
+}
+
+.page-title {
+  font-weight: 650;
+}
+
+.page-subtitle,
+.kpi-label,
+.kpi-hint,
+.pager-info {
+  color: var(--app-muted);
+}
+
+/* 按钮、输入框：柔和圆角，主色青绿 */
+.el-button {
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--app-primary);
+  --el-button-border-color: var(--app-primary);
+  --el-button-hover-bg-color: #3aa093;
+  --el-button-hover-border-color: #3aa093;
+  --el-button-active-bg-color: #26756b;
+  --el-button-active-border-color: #26756b;
+}
+
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: 8px;
+  background: var(--app-card);
+  box-shadow: 0 0 0 1px var(--app-border) inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--app-primary) inset;
+}
+
+.el-tag {
+  border-radius: 6px;
+}
+
+/* Ant Design Segmented：浅灰轨道 + 白色选中块 + 主色文字 */
+.el-segmented {
+  --el-segmented-bg-color: #f5f5f5;
+  --el-segmented-item-selected-bg-color: #ffffff;
+  --el-segmented-item-selected-color: var(--app-primary-text);
+  --el-segmented-item-hover-bg-color: #f0f0f0;
+  --el-segmented-item-active-bg-color: #e8e8e8;
+  --el-segmented-color: #595959;
+  padding: 2px;
+  border-radius: 8px;
+}
+
+.el-segmented__item-selected {
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+
+/* 查询表单与筛选条 */
+.query-form {
+  background: var(--app-card) !important;
+  border-color: var(--app-border) !important;
+  border-radius: 14px !important;
+}
+
+/* vxe-table：Ant Design 式横向分割线表格，去掉竖线和重边框 */
+.vxe-table {
+  --vxe-ui-font-color: var(--app-text);
+  --vxe-ui-font-primary-color: var(--app-primary);
+  font-size: 13px;
+  color: var(--app-text);
+}
+
+.vxe-table .vxe-table--header-wrapper,
+.vxe-table .vxe-header--column,
+.vxe-table .vxe-table--header {
+  background: var(--app-card-soft) !important;
+}
+
+.vxe-table .vxe-header--column {
+  color: var(--app-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.vxe-table .vxe-header--column,
+.vxe-table .vxe-body--column {
+  border-right: 0 !important;
+}
+
+.vxe-table .vxe-body--column {
+  border-bottom: 1px solid #f0f0f0 !important;
+}
+
+.vxe-table .vxe-body--row.row--hover,
+.vxe-table .vxe-body--row:hover {
+  background: #fafafa !important;
+}
+
+.vxe-table--border-line,
+.vxe-table--render-default .vxe-table--border-line {
+  display: none !important;
+}
+
+.vxe-table .vxe-table--body-wrapper,
+.vxe-table .vxe-table--header-wrapper {
+  border: 0 !important;
+}
+
+.vxe-table .vxe-cell {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.vxe-table .vxe-body--row.row--current {
+  background: var(--app-primary-soft) !important;
+}
+
+.vxe-pager {
+  font-size: 12px;
+  color: var(--app-muted);
+}
+
+/* 侧边栏：暖底、青绿激活态，不再用整块蓝色 */
+.sidebar-container {
+  background: #fafafa !important;
+  border-right: 1px solid var(--app-border) !important;
+}
+
+html.dark .sidebar-container {
+  background: #202522 !important;
+}
+
+.sidebar-container .el-menu-item,
+.sidebar-container .el-sub-menu__title {
+  height: 42px;
+  margin: 2px 8px;
+  border-radius: 8px;
+  color: #434343;
+}
+
+.sidebar-container .el-menu-item:hover,
+.sidebar-container .el-sub-menu__title:hover {
+  background: #f0f0f0 !important;
+}
+
+.sidebar-container .el-menu-item.is-active {
+  color: var(--app-primary) !important;
+  font-weight: 600;
+  background: #e6f4ff !important;
+}
+
+.sidebar-container .el-menu-item.is-active::after {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  content: "";
+  background: var(--app-primary);
+  border-radius: 0 3px 3px 0;
+}
+
+/* pure-admin 默认用主色实心药丸，这里改成柔和青绿底 */
+.sidebar-container .el-menu-item.is-active.nest-menu::before,
+.sidebar-container .is-active.submenu-title-noDropdown.outer-most::before {
+  display: none !important;
+}
+
+.sidebar-container.sidebar-container .el-menu-item.is-active.nest-menu,
+.sidebar-container.sidebar-container .is-active.submenu-title-noDropdown.outer-most {
+  background: #e6f4ff !important;
+  border-radius: 8px !important;
+}
+
+.sidebar-container .el-menu-item.is-active.nest-menu > * {
+  color: var(--app-primary) !important;
+}
+
+html.dark .sidebar-container .el-menu-item.is-active.nest-menu::before,
+html.dark .sidebar-container .is-active.submenu-title-noDropdown.outer-most::before {
+  background: #243833 !important;
+}
+
+html.dark .sidebar-container .el-menu-item.is-active.nest-menu > * {
+  color: #8fd0c8 !important;
+}
+
+html.dark .sidebar-container .el-menu-item,
+html.dark .sidebar-container .el-sub-menu__title {
+  color: #c2ccc7;
+}
+
+html.dark .sidebar-container .el-menu-item:hover,
+html.dark .sidebar-container .el-sub-menu__title:hover {
+  background: #2b322e !important;
+}
+
+html.dark .sidebar-container .el-menu-item.is-active {
+  background: #243833 !important;
+}
+
+/* 详情弹窗：可拖拽 + 右下角可缩放 */
+.detail-dialog {
+  width: 62vw;
+  height: 58vh;
+  min-width: 640px;
+  min-height: 420px;
+  max-width: 96vw;
+  max-height: 92vh;
+  border-radius: 18px;
+  resize: both;
+  overflow: auto;
+}
+
+.detail-dialog .el-dialog__header {
+  padding: 18px 22px 10px;
+}
+
+.detail-dialog .el-dialog__body {
+  max-height: calc(92vh - 120px);
+  padding: 8px 22px 20px;
+  overflow: auto;
+}
+
+.detail-dialog .el-descriptions__body,
+.detail-dialog .el-descriptions__table {
+  background: transparent;
+  border: 0;
+}
+
+.detail-dialog .el-descriptions__cell {
+  border: 0 !important;
+  border-bottom: 1px solid #f0f0f0 !important;
+  padding: 10px 12px !important;
+}
+
+.detail-dialog .el-descriptions__label {
+  width: 170px;
+  color: var(--app-muted) !important;
+  font-weight: 400 !important;
+  background: var(--app-card-soft) !important;
+}
+
+
+/* 侧边栏宽度可拖拽：内容区 / 顶栏跟随 CSS 变量 */
+body[layout="vertical"] .app-wrapper:not(.hideSidebar) {
+  .sidebar-container {
+    width: var(--app-sidebar-width, 210px) !important;
+    min-width: 200px;
+  }
+
+  .main-container {
+    margin-left: var(--app-sidebar-width, 210px);
+  }
+
+  .fixed-header {
+    width: calc(100% - var(--app-sidebar-width, 210px));
+  }
+}
+
+.sidebar-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1002;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 8px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+
+.sidebar-resizer:hover,
+.sidebar-resizer.dragging {
+  background: color-mix(in srgb, var(--app-primary) 20%, transparent);
+}
+
+
+/* 拖动侧边栏时文字不换行，超出部分省略 */
+.sidebar-container .el-menu-item,
+.sidebar-container .el-sub-menu__title,
+.sidebar-container .el-menu-item > div,
+.sidebar-container .sidebar-title {
+  white-space: nowrap;
+}
+
+.sidebar-container .el-menu-item > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+/* 顶部：标签选择器与右侧工具合并为一行，去掉面包屑主标题 */
+.fixed-header {
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100% !important;
+  height: 56px;
+  padding: 0 12px 0 0;
+  background: var(--app-card) !important;
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+.fixed-header .navbar {
+  order: 2;
+  flex: 0 0 auto;
+  width: auto !important;
+  height: 56px;
+  margin-left: auto;
+  background: transparent !important;
+  border: 0;
+  box-shadow: none !important;
+}
+
+.fixed-header .navbar .breadcrumb-container {
+  display: none !important;
+}
+
+.fixed-header .tags-view {
+  order: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 56px;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.fixed-header .tags-view .scroll-container {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  padding: 0;
+}
+
+.fixed-header .tags-view .scroll-item {
+  height: 30px;
+  margin: 0 6px 0 0;
+  padding: 0 12px;
+  line-height: 30px;
+  color: var(--app-text-secondary);
+  background: var(--app-card-soft);
+  border: 1px solid transparent;
+  border-radius: 999px;
+}
+
+.fixed-header .tags-view .scroll-item.is-active {
+  color: var(--app-primary-text);
+  background: var(--app-primary-soft);
+  border-color: #bae0ff;
+}
+
+.fixed-header .tags-view .schedule-active {
+  display: none !important;
+}
+
+.fixed-header .tags-view .tag-title {
+  font-size: 12px;
+  line-height: 30px;
+}
+
+.fixed-header .tags-view .scroll-item > svg {
+  width: 14px;
+  height: 14px;
+}
+
+.app-main {
+  padding-top: 56px !important;
+}
+
+
+.sidebar-resizing .sidebar-container,
+.sidebar-resizing .main-container,
+.sidebar-resizing .fixed-header {
+  transition: none !important;
+}
+
+
+/* 标签栏两端的分隔线与阴影不再需要 */
+.fixed-header .tags-view,
+.fixed-header .tags-view .arrow-left,
+.fixed-header .tags-view .arrow-right {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+/* logo 移到顶栏后，侧边栏从顶栏下方开始，并隐藏原来的侧边栏 logo */
+@media (min-width: 768px) {
+  body[layout="vertical"] .sidebar-container {
+    top: 56px;
+    height: calc(100% - 56px);
+  }
+}
+
+.sidebar-container .sidebar-logo-container {
+  display: none;
+}
+
+.sidebar-container.has-logo .el-scrollbar.pc {
+  height: 100%;
+}
+
+
+
+/* 折叠后侧边栏宽度为 0，三角形按钮留在屏幕左边缘 */
+body[layout="vertical"] .app-wrapper.hideSidebar .sidebar-container {
+  display: none !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  border: 0;
+  transform: none !important;
+}
+
+
+
+
+/* 侧边栏完全隐藏后内容从左边开始，不留宽度残留 */
+body[layout="vertical"] .app-wrapper.hideSidebar .main-container {
+  margin-left: 0 !important;
+}

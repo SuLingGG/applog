@@ -6,12 +6,23 @@ import {
   responsiveStorageNameSpace
 } from "../utils";
 
+const cachedEpThemeColor = () =>
+  storageLocal().getItem<StorageConfigs>(
+    `${responsiveStorageNameSpace()}layout`
+  )?.epThemeColor;
+
+// 模板默认蓝 #409EFF 视为未设置，统一迁移到 applog 的青绿主色。
+const defaultEpThemeColor = () => {
+  const cached = cachedEpThemeColor();
+  if (!cached || cached.toUpperCase() === "#409EFF") {
+    return getConfig().EpThemeColor ?? "#1677ff";
+  }
+  return cached;
+};
+
 export const useEpThemeStore = defineStore("pure-epTheme", {
   state: () => ({
-    epThemeColor:
-      storageLocal().getItem<StorageConfigs>(
-        `${responsiveStorageNameSpace()}layout`
-      )?.epThemeColor ?? getConfig().EpThemeColor,
+    epThemeColor: defaultEpThemeColor(),
     epTheme:
       storageLocal().getItem<StorageConfigs>(
         `${responsiveStorageNameSpace()}layout`

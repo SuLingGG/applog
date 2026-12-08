@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import QueryForm from "@/components/QueryForm/index.vue";
+import AppPager from "@/components/AppPager/index.vue";
 import {
   getDevices,
   getSessions,
@@ -183,7 +184,8 @@ function handleReset(payload: { from: string; to: string }) {
   resetAndLoad();
 }
 
-function handlePageSizeChange() {
+function handlePageSizeChange(size: number) {
+  pageSize.value = size;
   resetAndLoad();
 }
 
@@ -200,12 +202,9 @@ onMounted(async () => {
 
 <template>
   <div class="sessions-page">
-    <div class="page-head">
-      <h2 class="page-title">会话查询</h2>
-      <span class="page-subtitle">游标分页，不会一次拉取全量数据</span>
-    </div>
+    
 
-    <QueryForm
+<QueryForm
       :loading="loading"
       :initial-range="initialRange"
       @search="handleSearch"
@@ -293,11 +292,11 @@ onMounted(async () => {
     </QueryForm>
 
     <el-card shadow="never" class="table-card">
+      
       <div class="table-fill">
       <vxe-table
         :data="rows"
         :loading="loading"
-        border
         show-overflow
         height="100%"
         size="medium"
@@ -343,37 +342,27 @@ onMounted(async () => {
       </vxe-table>
       </div>
 
-      <div class="cursor-pager">
-        <span class="pager-info">
-          第 {{ page }} 页 · 本页 {{ rows.length }} 条
-          <span v-if="hasMore"> · 还有更多</span>
-          <span v-else> · 已到末尾</span>
-        </span>
-        <div class="pager-actions">
-          <el-select
-            v-model="pageSize"
-            class="page-size"
-            @change="handlePageSizeChange"
-          >
-            <el-option :value="50" label="50 条/页" />
-            <el-option :value="100" label="100 条/页" />
-            <el-option :value="200" label="200 条/页" />
-          </el-select>
-          <el-button :disabled="page <= 1 || loading" @click="prevPage">
-            上一页
-          </el-button>
-          <el-button :disabled="!hasMore || loading" @click="nextPage">
-            下一页
-          </el-button>
-        </div>
-      </div>
+      <AppPager
+        mode="cursor"
+        :page="page"
+        :page-size="pageSize"
+        :count="rows.length"
+        :has-more="hasMore"
+        :page-sizes="[50, 100, 200]"
+        @prev="prevPage"
+        @next="nextPage"
+        @size-change="handlePageSizeChange"
+      />
     </el-card>
 
-    <el-drawer
+    <el-dialog
       v-model="drawerVisible"
       title="会话详情"
-      size="520px"
+      width="62vw"
+      draggable
+      append-to-body
       destroy-on-close
+      class="detail-dialog"
     >
       <el-descriptions v-if="activeRow" :column="1" border size="small">
         <el-descriptions-item label="会话 ID">
@@ -429,7 +418,7 @@ onMounted(async () => {
           {{ activeRow.sender || "-" }}
         </el-descriptions-item>
       </el-descriptions>
-    </el-drawer>
+    </el-dialog>
   </div>
 </template>
 
@@ -437,8 +426,10 @@ onMounted(async () => {
 .sessions-page {
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - var(--app-header-height, 81px));
-  padding: 8px 16px 0;
+  gap: 12px;
+  height: calc(100vh - var(--app-header-height, 56px));
+  overflow: hidden;
+  padding: 16px;
   box-sizing: border-box;
 }
 
@@ -448,7 +439,7 @@ onMounted(async () => {
 
 .page-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 24px;
   font-weight: 600;
 }
 
@@ -471,7 +462,7 @@ onMounted(async () => {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  border-radius: 8px 8px 0 0;
+  border-radius: 12px;
 }
 
 .table-card :deep(.el-card__body) {

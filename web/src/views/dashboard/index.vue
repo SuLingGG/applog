@@ -106,6 +106,10 @@ const trendOption = computed<EChartsCoreOption>(() => {
     color: ["#409eff", "#67c23a", "#e6a23c"],
     tooltip: {
       trigger: "axis",
+      backgroundColor: "#fff",
+      borderColor: "#e8e8e8",
+      textStyle: { color: "#1f1f1f", fontSize: 12 },
+      extraCssText: "box-shadow: 0 6px 16px rgba(0,0,0,.08); border-radius: 8px;",
       axisPointer: { type: "cross" },
       formatter: (params: any) => {
         const list = Array.isArray(params) ? params : [params];
@@ -122,36 +126,49 @@ const trendOption = computed<EChartsCoreOption>(() => {
     },
     legend: {
       data: ["上行", "下行", "连接数"],
-      top: 0
+      top: 0,
+      left: 0,
+      icon: "circle",
+      itemWidth: 8,
+      itemHeight: 8,
+      itemGap: 16,
+      textStyle: { fontSize: 12, color: "#737373" }
     },
-    grid: { left: 56, right: 56, top: 42, bottom: 64 },
-    toolbox: {
-      right: 10,
-      feature: {
-        dataZoom: { yAxisIndex: "none" },
-        restore: {},
-        saveAsImage: { name: "traffic-trend" }
-      }
-    },
+    grid: { left: 56, right: 56, top: 36, bottom: 56 },
     xAxis: {
       type: "category",
       boundaryGap: false,
       data: rows.map(item => item.ts),
+      axisLine: { show: false },
+      axisTick: { show: false },
       axisLabel: {
+        color: "#8c8c8c",
+        fontSize: 11,
         formatter: (value: string) => formatAxisTime(value)
       }
     },
     yAxis: [
       {
         type: "value",
-        name: "流量",
-        axisLabel: { formatter: (value: number) => formatBytes(value) }
+        axisLine: { show: false },
+        axisTick: { show: false },
+        splitLine: { lineStyle: { color: "#f0f0f0", type: "dashed" } },
+        axisLabel: {
+          color: "#8c8c8c",
+          fontSize: 11,
+          formatter: (value: number) => formatBytes(value)
+        }
       },
       {
         type: "value",
-        name: "连接数",
+        axisLine: { show: false },
+        axisTick: { show: false },
         splitLine: { show: false },
-        axisLabel: { formatter: (value: number) => formatNumber(value) }
+        axisLabel: {
+          color: "#8c8c8c",
+          fontSize: 11,
+          formatter: (value: number) => formatNumber(value)
+        }
       }
     ],
     dataZoom: [
@@ -163,7 +180,9 @@ const trendOption = computed<EChartsCoreOption>(() => {
         name: "上行",
         type: "line",
         smooth: true,
-        showSymbol: false,
+        showSymbol: rows.length <= 2,
+        symbolSize: 5,
+        lineStyle: { width: 2 },
         areaStyle: { opacity: 0.08 },
         data: rows.map(item => Number(item.bytes_in ?? 0))
       },
@@ -171,7 +190,9 @@ const trendOption = computed<EChartsCoreOption>(() => {
         name: "下行",
         type: "line",
         smooth: true,
-        showSymbol: false,
+        showSymbol: rows.length <= 2,
+        symbolSize: 5,
+        lineStyle: { width: 2 },
         areaStyle: { opacity: 0.08 },
         data: rows.map(item => Number(item.bytes_out ?? 0))
       },
@@ -179,7 +200,9 @@ const trendOption = computed<EChartsCoreOption>(() => {
         name: "连接数",
         type: "line",
         smooth: true,
-        showSymbol: false,
+        showSymbol: rows.length <= 2,
+        symbolSize: 5,
+        lineStyle: { width: 2 },
         yAxisIndex: 1,
         data: rows.map(item => Number(item.conns ?? 0))
       }
@@ -192,22 +215,33 @@ const protocolOption = computed<EChartsCoreOption>(() => {
     item => Number(item.bytes_total ?? 0) > 0
   );
   return {
-    color: ["#409eff", "#67c23a", "#e6a23c", "#f56c6c", "#909399", "#b37feb"],
+    color: ["#5b8ff9", "#5ad8a6", "#5d7092", "#f6bd16", "#6f5ef9", "#6dc8ec", "#945fb9", "#ff9845"],
     tooltip: {
       trigger: "item",
+      backgroundColor: "#fff",
+      borderColor: "#e8e8e8",
+      textStyle: { color: "#1f1f1f", fontSize: 12 },
+      extraCssText: "box-shadow: 0 6px 16px rgba(0,0,0,.08); border-radius: 8px;",
       formatter: (params: any) =>
         `${params.marker}${params.name}<br/>${formatBytes(params.value)}（${params.percent}%）`
     },
-    legend: { bottom: 0, type: "scroll" },
+    legend: {
+      bottom: 0,
+      type: "scroll",
+      icon: "circle",
+      itemWidth: 8,
+      itemHeight: 8,
+      textStyle: { fontSize: 12, color: "#737373" }
+    },
     series: [
       {
         name: "协议分布",
         type: "pie",
-        radius: ["42%", "68%"],
-        center: ["50%", "45%"],
+        radius: ["52%", "72%"],
+        center: ["50%", "42%"],
         avoidLabelOverlap: true,
-        itemStyle: { borderRadius: 4, borderColor: "#fff", borderWidth: 1 },
-        label: { formatter: "{b}\n{d}%" },
+        itemStyle: { borderRadius: 4, borderColor: "#fff", borderWidth: 2 },
+        label: { show: false },
         data: rows.map(item => ({
           name: item.label || item.key,
           value: Number(item.bytes_total ?? 0)
@@ -281,22 +315,6 @@ const topTables = computed(() => [
 
 <template>
   <div class="dashboard-page">
-    <div class="page-head">
-      <div class="head-title">
-        <h2 class="page-title">总览</h2>
-        <span class="page-subtitle">
-          区间 {{ data?.from || range.from }} ~ {{ data?.to || range.to }}
-          <span v-if="data?.interval">· 聚合粒度 {{ data.interval }}</span>
-        </span>
-      </div>
-      <div class="head-actions">
-        <el-tag v-if="isSampled" type="warning" effect="dark" size="large">
-          采样数据，非全量
-        </el-tag>
-        <el-button :loading="loading" @click="refresh">刷新</el-button>
-      </div>
-    </div>
-
     <el-alert
       v-if="isSampled"
       class="sampling-alert"
@@ -325,6 +343,7 @@ const topTables = computed(() => [
           :value="item.value"
         />
       </el-select>
+      <el-button class="refresh-btn" :loading="loading" @click="refresh">刷新</el-button>
     </div>
 
     <div v-loading="loading" class="kpi-grid">
@@ -335,54 +354,15 @@ const topTables = computed(() => [
       </el-card>
     </div>
 
-    <el-card shadow="never" class="panel">
-      <template #header>
-        <div class="panel-head">
-          <span class="panel-title">上下行流量与连接数趋势</span>
-          <span class="panel-hint">拖拽下方滑块可缩放时间窗口</span>
-        </div>
-      </template>
-      <ReChart :option="trendOption" :loading="loading" height="360px" />
-    </el-card>
-
-    <div class="lower-grid">
-      <el-card shadow="never" class="panel top-panel">
+    <div class="main-grid">
+      <el-card shadow="never" class="panel">
         <template #header>
           <div class="panel-head">
-            <span class="panel-title">Top 排行</span>
-            <span class="panel-hint">按总流量排序</span>
+            <span class="panel-title">上下行流量与连接数趋势</span>
+            <span class="panel-hint">拖拽下方滑块可缩放时间窗口</span>
           </div>
         </template>
-        <div class="top-grid">
-          <div v-for="table in topTables" :key="table.title" class="top-block">
-            <div class="top-title">{{ table.title }}</div>
-            <vxe-table
-              :data="table.rows"
-              height="220"
-              size="small"
-              border
-              show-overflow
-              :row-config="{ isHover: true }"
-              empty-text="暂无数据"
-            >
-              <vxe-column type="seq" width="46" title="#" />
-              <vxe-column field="label" title="名称" min-width="120">
-                <template #default="{ row }">
-                  {{ row.label || row.key || "-" }}
-                </template>
-              </vxe-column>
-              <vxe-column field="bytes_in" title="上行" width="92" align="right">
-                <template #default="{ row }">{{ formatBytes(row.bytes_in) }}</template>
-              </vxe-column>
-              <vxe-column field="bytes_out" title="下行" width="92" align="right">
-                <template #default="{ row }">{{ formatBytes(row.bytes_out) }}</template>
-              </vxe-column>
-              <vxe-column field="bytes_total" title="总流量" width="100" align="right">
-                <template #default="{ row }">{{ formatBytes(row.bytes_total) }}</template>
-              </vxe-column>
-            </vxe-table>
-          </div>
-        </div>
+        <ReChart :option="trendOption" :loading="loading" height="340px" />
       </el-card>
 
       <el-card shadow="never" class="panel pie-panel">
@@ -392,14 +372,55 @@ const topTables = computed(() => [
             <span class="panel-hint">按字节数</span>
           </div>
         </template>
-        <ReChart :option="protocolOption" :loading="loading" height="320px" />
+        <ReChart :option="protocolOption" :loading="loading" height="340px" />
       </el-card>
     </div>
-  </div>
+
+    <el-card shadow="never" class="panel top-panel">
+      <template #header>
+        <div class="panel-head">
+          <span class="panel-title">Top 排行</span>
+          <span class="panel-hint">按总流量排序</span>
+        </div>
+      </template>
+      <div class="top-grid">
+        <div v-for="table in topTables" :key="table.title" class="top-block">
+          <div class="top-title">{{ table.title }}</div>
+          <vxe-table
+            :data="table.rows"
+            height="220"
+            size="small"
+            show-overflow
+            :row-config="{ isHover: true }"
+            empty-text="暂无数据"
+          >
+            <vxe-column type="seq" width="46" title="#" />
+            <vxe-column field="label" title="名称" min-width="120">
+              <template #default="{ row }">
+                {{ row.label || row.key || "-" }}
+              </template>
+            </vxe-column>
+            <vxe-column field="bytes_in" title="上行" width="92" align="right">
+              <template #default="{ row }">{{ formatBytes(row.bytes_in) }}</template>
+            </vxe-column>
+            <vxe-column field="bytes_out" title="下行" width="92" align="right">
+              <template #default="{ row }">{{ formatBytes(row.bytes_out) }}</template>
+            </vxe-column>
+            <vxe-column field="bytes_total" title="总流量" width="100" align="right">
+              <template #default="{ row }">{{ formatBytes(row.bytes_total) }}</template>
+            </vxe-column>
+          </vxe-table>
+        </div>
+      </div>
+    </el-card>
+    </div>
 </template>
 
 <style scoped>
 .dashboard-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   padding: 16px;
 }
 
@@ -409,7 +430,7 @@ const topTables = computed(() => [
   gap: 8px 12px;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
 .head-title {
@@ -421,7 +442,7 @@ const topTables = computed(() => [
 
 .page-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 24px;
   font-weight: 600;
 }
 
@@ -447,11 +468,16 @@ const topTables = computed(() => [
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
-  padding: 14px 16px;
-  margin-bottom: 14px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
+  padding: 12px 16px;
+  margin-bottom: 0;
+  background: var(--app-card);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.refresh-btn {
+  margin-left: auto;
 }
 
 .sender-select {
@@ -460,24 +486,25 @@ const topTables = computed(() => [
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 0;
 }
 
 .kpi-card {
-  border-radius: 8px;
+  border-radius: 12px;
 }
 
 .kpi-label {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--el-text-color-secondary);
 }
 
 .kpi-value {
   margin: 8px 0 6px;
-  font-size: 24px;
-  font-weight: 600;
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--el-text-color-primary);
   word-break: break-all;
 }
@@ -491,8 +518,8 @@ const topTables = computed(() => [
 }
 
 .panel {
-  margin-bottom: 14px;
-  border-radius: 8px;
+  margin-bottom: 0;
+  border-radius: 12px;
 }
 
 .panel-head {
@@ -513,17 +540,17 @@ const topTables = computed(() => [
   color: var(--el-text-color-secondary);
 }
 
-.lower-grid {
+.main-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-  gap: 14px;
-  align-items: start;
+  gap: 12px;
+  align-items: stretch;
 }
 
 .top-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 .top-title {
@@ -533,13 +560,20 @@ const topTables = computed(() => [
 }
 
 @media (width <= 1200px) {
-  .lower-grid {
+  .main-grid {
     grid-template-columns: 1fr;
   }
 }
 
+@media (width <= 1100px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (width <= 768px) {
-  .top-grid {
+  .top-grid,
+  .kpi-grid {
     grid-template-columns: 1fr;
   }
 

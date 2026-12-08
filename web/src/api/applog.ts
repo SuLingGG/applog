@@ -54,6 +54,7 @@ export interface TopRow {
   bytes_total?: number;
   pkts?: number;
   flows?: number;
+  hits?: number;
   conns_max?: number;
   rate_in_max?: number;
   rate_out_max?: number;
@@ -79,6 +80,7 @@ export interface OverviewResult {
   top_peers: TopRow[];
   top_devs: TopRow[];
   protocols: ProtocolRow[];
+  categories: ProtocolRow[];
 }
 
 export type TopDim = "app" | "domain" | "peer" | "dev" | "port";
@@ -97,6 +99,7 @@ export interface TopParams {
   from: string;
   to: string;
   sender?: string;
+  dev?: string;
   search?: string;
   page: number;
   limit: number;
@@ -186,6 +189,7 @@ export const getOverview = (params: {
   from: string;
   to: string;
   sender?: string;
+  dev?: string;
 }) =>
   http.request<OverviewResult>("get", "/api/v1/overview", {
     params: cleanParams(params)
@@ -198,5 +202,124 @@ export const getTop = (params: TopParams) =>
 
 export const getSessions = (params: SessionsParams) =>
   http.request<SessionsResult>("get", "/api/v1/sessions", {
+    params: cleanParams(params)
+  });
+
+
+/** DNS 行（GET /api/v1/dns） */
+export interface DnsRow {
+  id: number;
+  ts: string | number;
+  dev?: string;
+  peer?: string;
+  qname: string;
+  qtype?: number;
+  a?: string;
+  app_id?: number;
+  app_name?: string;
+  app_category?: string;
+  rcode?: number;
+  mac?: string;
+  sender?: string;
+}
+
+export interface DnsParams {
+  from: string;
+  to: string;
+  sender?: string;
+  dev?: string;
+  qname?: string;
+  app_id?: number | string;
+  qtype?: number | string;
+  rcode?: number | string;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface DnsResult {
+  rows: DnsRow[];
+  next_cursor: string;
+  has_more: boolean;
+}
+
+export const getDNS = (params: DnsParams) =>
+  http.request<DnsResult>("get", "/api/v1/dns", {
+    params: cleanParams(params)
+  });
+
+/** 策略/阻断事件行（GET /api/v1/traffic） */
+export interface TrafficRow {
+  id: number;
+  ts: string | number;
+  time?: string;
+  type?: string;
+  dev?: string;
+  dst?: string;
+  sport?: number;
+  dport?: number;
+  proto?: number;
+  appname?: string;
+  appcname?: string;
+  policy_id?: number;
+  desc?: string;
+  mode?: string;
+  sender?: string;
+}
+
+export interface TrafficParams {
+  from: string;
+  to: string;
+  sender?: string;
+  dev?: string;
+  dst?: string;
+  type?: string;
+  mode?: string;
+  policy_id?: number | string;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface TrafficResult {
+  rows: TrafficRow[];
+  next_cursor: string;
+  has_more: boolean;
+}
+
+export const getTraffic = (params: TrafficParams) =>
+  http.request<TrafficResult>("get", "/api/v1/traffic", {
+    params: cleanParams(params)
+  });
+
+export interface QualityError {
+  id: number;
+  received_at: string;
+  sender?: string;
+  type?: string;
+  seq?: number;
+  reason: string;
+}
+
+export interface QualityDev {
+  sender: string;
+  last_seen: string;
+  lag_seconds: number;
+  rulepack?: string;
+  sampling?: Record<string, number>;
+}
+
+export interface QualityResult {
+  batches: number;
+  records: number;
+  accepted: number;
+  duplicates: number;
+  rejected: number;
+  expired: number;
+  last_batch_at?: string;
+  devices: QualityDev[];
+  recent_errors: QualityError[];
+}
+
+export const getQuality = (params: { from: string; to: string }) =>
+  http.request<QualityResult>("get", "/api/v1/quality", {
     params: cleanParams(params)
   });

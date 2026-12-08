@@ -3,7 +3,8 @@
 appdpi 流量日志的接收、存储与查询服务。Go 单二进制同时承担 ingest 与管理 API，
 PostgreSQL 做热存储（按天分区 + 预聚合），Vue 3（pure-admin-thin）做前端。
 
-> 第一轮只做：`appdpi → applog ingest → PostgreSQL → 总览 / Top / 会话`。
+> 第一轮：`appdpi → applog ingest → PostgreSQL → 总览 / Top / 会话`；
+> S2 追加 DNS、策略事件、内网设备详情、数据质量页。
 > 不做 P2（URL/身份/终端/认证/配额/DPI 执行），不修改 appdpi 日志契约。
 
 ## 架构
@@ -59,6 +60,19 @@ cd /home/suling/Workspace/panabit-appdpi
 
 `tests/fixtures/derived/` 是在真实样例上把累计计数器增加一拍（`ts+60`、`seq+10`）
 得到的第二拍快照，仅用于验证增量/速率/幂等；不是 appdpi 原始输出。
+
+## 页面
+
+| 页面 | 路由 | 说明 |
+|---|---|---|
+| 总览 | `/dashboard` | KPI、上下行/连接趋势、4 个 Top、协议分布 |
+| Top 排名 | `/top` | app/domain/peer/dev/port × 多种指标，服务端分页 |
+| 会话查询 | `/sessions` | flow 事件 keyset 分页、详情抽屉 |
+| DNS 查询 | `/dns` | qname/qtype/rcode/app_id，游标分页 |
+| 策略事件 | `/traffic` | 策略命中/阻断事件 |
+| 内网设备 | `/devices` | 按内网 IP 的流量排行，进入设备详情 |
+| 设备详情 | `/devices/:dev` | 单 IP 的 KPI、趋势、应用/对端 Top、最近会话 |
+| 数据质量 | `/quality` | 接入 batch、死信、设备延迟与采样率 |
 
 ## appdpi 侧配置
 

@@ -29,6 +29,8 @@ import "element-plus/dist/index.css";
 // 导入字体图标
 import "./assets/iconfont/iconfont.js";
 import "./assets/iconfont/iconfont.css";
+// applog 主题必须最后导入，覆盖 Element Plus 默认变量
+import "./style/applog.scss";
 
 const app = createApp(App);
 

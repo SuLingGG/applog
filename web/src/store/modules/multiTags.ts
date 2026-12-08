@@ -26,7 +26,9 @@ export const useMultiTagsStore = defineStore("pure-multiTags", {
       : ([
           ...routerArrays,
           ...usePermissionStoreHook().flatteningRoutes.filter(
-            v => v?.meta?.fixedTag
+            v =>
+              v?.meta?.fixedTag &&
+              !routerArrays.some(item => item.path === v.path)
           )
         ] as any),
     multiTagsCache: storageLocal().getItem<StorageConfigs>(
@@ -83,8 +85,8 @@ export const useMultiTagsStore = defineStore("pure-multiTags", {
             const tagHasExits = this.multiTags.some(tag => {
               return (
                 tag.path === tagPath &&
-                isEqual(tag?.query, tagVal?.query) &&
-                isEqual(tag?.params, tagVal?.params)
+                isEqual(tag?.query ?? {}, tagVal?.query ?? {}) &&
+                isEqual(tag?.params ?? {}, tagVal?.params ?? {})
               );
             });
 

@@ -38,6 +38,52 @@ export default {
         title: "会话查询",
         icon: "ep/connection"
       }
+    },
+    {
+      path: "/dns",
+      name: "DNS",
+      component: () => import("@/views/dns/index.vue"),
+      meta: {
+        title: "DNS 查询",
+        icon: "ep/search"
+      }
+    },
+    {
+      path: "/traffic",
+      name: "Traffic",
+      component: () => import("@/views/traffic/index.vue"),
+      meta: {
+        title: "策略事件",
+        icon: "ep/warning"
+      }
+    },
+    {
+      path: "/devices",
+      name: "Devices",
+      component: () => import("@/views/devices/index.vue"),
+      meta: {
+        title: "内网设备",
+        icon: "ep/monitor"
+      }
+    },
+    {
+      path: "/devices/:dev",
+      name: "DeviceDetail",
+      component: () => import("@/views/devices/detail.vue"),
+      meta: {
+        title: "设备详情",
+        showLink: false,
+        activePath: "/devices"
+      }
+    },
+    {
+      path: "/quality",
+      name: "Quality",
+      component: () => import("@/views/quality/index.vue"),
+      meta: {
+        title: "数据质量",
+        icon: "ep/data-line"
+      }
     }
   ]
 } satisfies RouteConfigsTable;
