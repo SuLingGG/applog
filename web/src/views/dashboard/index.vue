@@ -100,6 +100,85 @@ function topRows(rows?: TopRow[]) {
   return rows ?? [];
 }
 
+const trendMode = ref<"line" | "heatmap">("line");
+
+function dayLabel(input: string): string {
+  const d = new Date(input);
+  return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+const heatmapOption = computed<EChartsCoreOption>(() => {
+  const rows = trend.value;
+  const days: string[] = [];
+  const index = new Map<string, number>();
+  const cells = new Map<string, number>();
+  rows.forEach(item => {
+    const d = new Date(item.ts);
+    const day = dayLabel(item.ts);
+    if (!index.has(day)) {
+      index.set(day, days.length);
+      days.push(day);
+    }
+    const hour = d.getHours();
+    const key = `${day}:${hour}`;
+    cells.set(key, (cells.get(key) ?? 0) + Number(item.bytes_in ?? 0) + Number(item.bytes_out ?? 0));
+  });
+  const data: Array<[number, number, number]> = [];
+  let max = 0;
+  days.forEach((day, y) => {
+    for (let h = 0; h < 24; h++) {
+      const v = cells.get(`${day}:${h}`) ?? 0;
+      max = Math.max(max, v);
+      data.push([h, y, v]);
+    }
+  });
+  return {
+    tooltip: {
+      backgroundColor: "#fff",
+      borderColor: "#e8e8e8",
+      textStyle: { color: "#1f1f1f", fontSize: 12 },
+      extraCssText: "box-shadow: 0 6px 16px rgba(0,0,0,.08); border-radius: 8px;",
+      formatter: (p: any) =>
+        `${days[p.value[1]]} ${String(p.value[0]).padStart(2, "0")}:00<br/>${formatBytes(p.value[2])}`
+    },
+    grid: { left: 56, right: 24, top: 16, bottom: 40 },
+    xAxis: {
+      type: "category",
+      data: Array.from({ length: 24 }, (_, i) => `${i}`),
+      splitArea: { show: true },
+      axisLabel: { color: "#8c8c8c", fontSize: 10, formatter: (v: string) => `${v}:00` }
+    },
+    yAxis: {
+      type: "category",
+      data: days,
+      splitArea: { show: true },
+      axisLabel: { color: "#8c8c8c", fontSize: 10 }
+    },
+    visualMap: {
+      min: 0,
+      max: Math.max(max, 1),
+      calculable: false,
+      orient: "horizontal",
+      left: "center",
+      bottom: 0,
+      itemWidth: 10,
+      itemHeight: 70,
+      textStyle: { fontSize: 10, color: "#8c8c8c" },
+      inRange: { color: ["#eef4ff", "#bcd4ff", "#6fa1ff", "#1677ff", "#0b3d91"] }
+    },
+    series: [
+      {
+        name: "流量",
+        type: "heatmap",
+        data,
+        label: { show: false },
+        itemStyle: { borderColor: "#fff", borderWidth: 2, borderRadius: 2 },
+        emphasis: { itemStyle: { shadowBlur: 6, shadowColor: "rgba(0,0,0,.2)" } }
+      }
+    ]
+  };
+});
+
 const trendOption = computed<EChartsCoreOption>(() => {
   const rows = trend.value;
   return {
@@ -372,10 +451,13 @@ const topTables = computed(() => [
         <template #header>
           <div class="panel-head">
             <span class="panel-title">上下行流量与连接数趋势</span>
-            <span class="panel-hint">拖拽下方滑块可缩放时间窗口</span>
+            <el-radio-group v-model="trendMode" size="small">
+              <el-radio-button value="line">趋势</el-radio-button>
+              <el-radio-button value="heatmap">热力</el-radio-button>
+            </el-radio-group>
           </div>
         </template>
-        <ReChart :option="trendOption" :loading="loading" height="340px" />
+        <ReChart :option="trendMode === 'heatmap' ? heatmapOption : trendOption" :loading="loading" height="340px" />
       </el-card>
 
       <el-card shadow="never" class="panel pie-panel">

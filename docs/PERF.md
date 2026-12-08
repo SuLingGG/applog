@@ -23,9 +23,11 @@ APPLOG_TEST_DSN='postgres://applog@127.0.0.1:55432/applog_dev2?sslmode=disable' 
 | Top 30d（dim=app） | 1 ms | **2 ms** | 16 ms |
 | 会话 7d（limit=20） | 1 ms | **1 ms** | 17 ms |
 | 总览 30d | 7 ms | **9 ms** | 19 ms |
+| 接口 30d（ifname） | 380 ms | **397 ms** | 417 ms |
 | 会话 1d（limit=20） | 1 ms | **1 ms** | 1 ms |
 
 SLO：30d Top < 2s、7d 会话 < 3s —— 远低于目标。Top 的 p95 主要受 LIMIT 20 的 top-N 排序影响。
+接口维度没有预聚合，直接扫 30 天 flow_events；102 万行时 p95 397ms，仍低于 2s，但明显高于聚合表。
 
 ## 查询计划
 

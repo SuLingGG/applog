@@ -169,6 +169,7 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		Dev: qstr(r, "dev"), Peer: qstr(r, "peer"), Domain: qstr(r, "domain"),
 		AppID: qint64(r, "app_id", 0), Proto: qint(r, "proto", 0),
 		Sport: qint(r, "sport", 0), Dport: qint(r, "dport", 0),
+		IfName:   qstr(r, "ifname"),
 		MinBytes: qint64(r, "min_bytes", 0),
 		CursorTS: curTS, CursorID: curID, Limit: qint(r, "limit", 50),
 	}

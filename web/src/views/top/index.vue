@@ -48,7 +48,8 @@ const dimOptions: Array<{ label: string; value: TopDim }> = [
   { label: "域名", value: "domain" },
   { label: "对端", value: "peer" },
   { label: "设备", value: "dev" },
-  { label: "端口", value: "port" }
+  { label: "端口", value: "port" },
+  { label: "接口", value: "ifname" }
 ];
 
 const metricOptions: Array<{ label: string; value: TopMetric }> = [
@@ -203,6 +204,9 @@ function goSessions(row: TopRow) {
     case "port":
       query.dport = row.label || row.key;
       break;
+    case "ifname":
+      query.ifname = row.label || row.key;
+      break;
   }
   router.push({ path: "/sessions", query });
 }
@@ -323,13 +327,13 @@ onMounted(async () => {
         <vxe-column field="flows" title="流数" width="100" align="right" sortable>
           <template #default="{ row }">{{ formatNumber(row.flows) }}</template>
         </vxe-column>
-        <vxe-column field="conns_max" title="连接数" width="100" align="right" sortable>
+        <vxe-column field="conns_max" title="连接数" width="100" align="right" :sortable="filters.dim !== 'ifname'">
           <template #default="{ row }">{{ formatNumber(row.conns_max) }}</template>
         </vxe-column>
-        <vxe-column field="rate_in_max" title="峰值上行速率" width="140" align="right" sortable>
+        <vxe-column field="rate_in_max" title="峰值上行速率" width="140" align="right" :sortable="filters.dim !== 'ifname'">
           <template #default="{ row }">{{ formatRate(row.rate_in_max) }}</template>
         </vxe-column>
-        <vxe-column field="rate_out_max" title="峰值下行速率" width="140" align="right" sortable>
+        <vxe-column field="rate_out_max" title="峰值下行速率" width="140" align="right" :sortable="filters.dim !== 'ifname'">
           <template #default="{ row }">{{ formatRate(row.rate_out_max) }}</template>
         </vxe-column>
         <vxe-column field="avg_in_bps" title="平均上行速率" width="140" align="right">

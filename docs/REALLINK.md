@@ -40,7 +40,13 @@ server {
 appdpi 改为 `--log-http 127.0.0.1:18081/v1/ingest`：批次 `ok`，flow/dns 入库。
 再次停 applog（nginx 保持运行）：appdpi 在 spool 留下 3 个 ndjson；重启后补发清空。
 
-### 4. 采样标注
+### 4. 策略命中 traffic
+
+用 appdpi 临时 persist 目录建 policy 99（deny + log），构造内网→1.1.1.1:80 的 pcap，
+以 `--block-mode none` 回放。appdpi 判定命中并写出 traffic，applog 入库 2 条
+`traffic_events`（`kind=pktdrop, policy_id=99, mode=dryrun`）。
+
+### 5. 采样标注
 
 ```sh
 ./appdpi capture ... --log-flow 1 --log-flow-sample 2
@@ -58,6 +64,13 @@ appdpi 的 HTTP 外发**明确拒绝 `https://`**（`src/logx.c`：`没有 TLS �
 若后续需要跨公网，应在本机加 stunnel 或在 nginx 前加 TLS 客户端，而不是给 appdpi 加依赖。
 
 本轮验证的是明文链路；TLS 段按 B 明确不做。
+
+## 8 类记录覆盖
+
+- 在线 `enp2s0`：meta / ip / app / domain / peer / flow
+- pcap：dns
+- policy + pcap：traffic
+- 因此 8 类均由真实 appdpi 路径验证；traffic 仅在策略命中时产生。
 
 ### 在线抓包 / OpenWrt
 

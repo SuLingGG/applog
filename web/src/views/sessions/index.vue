@@ -53,6 +53,7 @@ const filters = reactive({
   dev: queryValue("dev"),
   peer: queryValue("peer"),
   domain: queryValue("domain"),
+  ifname: queryValue("ifname"),
   app_id: queryValue("app_id"),
   proto: queryValue("proto"),
   sport: queryValue("sport"),
@@ -107,6 +108,7 @@ function buildParams() {
     dev: filters.dev,
     peer: filters.peer,
     domain: filters.domain,
+    ifname: filters.ifname,
     app_id: filters.app_id,
     proto: filters.proto,
     sport: filters.sport,
@@ -188,6 +190,7 @@ function handleReset(payload: { from: string; to: string }) {
   filters.dev = "";
   filters.peer = "";
   filters.domain = "";
+  filters.ifname = "";
   filters.app_id = "";
   filters.proto = "";
   filters.sport = "";
@@ -255,6 +258,14 @@ onMounted(async () => {
           class="field-md"
           clearable
           placeholder="domain"
+        />
+      </el-form-item>
+      <el-form-item label="接口">
+        <el-input
+          v-model="filters.ifname"
+          class="field-sm"
+          clearable
+          placeholder="ifname"
         />
       </el-form-item>
       <el-form-item label="App ID">

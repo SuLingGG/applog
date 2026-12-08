@@ -132,7 +132,85 @@ func topSortExpr(field string) (string, bool) {
 }
 
 // Top 执行服务端分页的 Top 查询。
+// topIfname 直接按 flow_events.ifname 聚合。接口维度没有预聚合，查询范围受前端 30 天限制；
+// 这样不必为低频维度改 agg 表主键。
+func (s *Store) topIfname(ctx context.Context, q TopQuery) (TopResult, error) {
+	if q.Page < 1 {
+		q.Page = 1
+	}
+	if q.Limit <= 0 {
+		q.Limit = 20
+	}
+	if q.Limit > 200 {
+		q.Limit = 200
+	}
+	args := []any{q.From, q.To}
+	conds := []string{"ts>=$1", "ts<$2"}
+	if q.Sender != "" {
+		args = append(args, q.Sender)
+		conds = append(conds, fmt.Sprintf("sender=$%d", len(args)))
+	}
+	if q.Search != "" {
+		args = append(args, "%"+q.Search+"%")
+		conds = append(conds, fmt.Sprintf("ifname ILIKE $%d", len(args)))
+	}
+	orderExpr := "sum(COALESCE(bytes_total,0))"
+	switch q.Sort {
+	case "bytes_in":
+		orderExpr = "sum(COALESCE(bytes_c2s,0))"
+	case "bytes_out":
+		orderExpr = "sum(COALESCE(bytes_s2c,0))"
+	case "pkts":
+		orderExpr = "sum(COALESCE(pkts_c2s,0)+COALESCE(pkts_s2c,0))"
+	case "flows":
+		orderExpr = "count(*)"
+	}
+	orderDir := "DESC"
+	if strings.EqualFold(q.Order, "asc") {
+		orderDir = "ASC"
+	}
+	args = append(args, q.Limit, (q.Page-1)*q.Limit)
+	sql := fmt.Sprintf(`SELECT COALESCE(NULLIF(ifname,''),'未知') AS key,
+			0 AS app_id,
+			COALESCE(NULLIF(ifname,''),'未知') AS label,
+			'' AS app_category,
+			COALESCE(sum(bytes_c2s),0), COALESCE(sum(bytes_s2c),0),
+			COALESCE(sum(bytes_total),0),
+			COALESCE(sum(COALESCE(pkts_c2s,0)+COALESCE(pkts_s2c,0)),0),
+			count(*), 0, 0, 0, 0, 0, count(*) OVER ()
+		FROM flow_events WHERE %s
+		GROUP BY 1 ORDER BY %s %s, key ASC LIMIT $%d OFFSET $%d`,
+		strings.Join(conds, " AND "), orderExpr, orderDir, len(args)-1, len(args))
+	rows, err := s.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return TopResult{}, fmt.Errorf("接口聚合: %w", err)
+	}
+	defer rows.Close()
+	out := TopResult{Page: q.Page, Limit: q.Limit, Rows: []TopRow{}}
+	windowSec := q.To.Sub(q.From).Seconds()
+	for rows.Next() {
+		var r TopRow
+		var appID int64
+		var key string
+		if err := rows.Scan(&key, &appID, &r.Label, &r.AppCategory, &r.BytesIn, &r.BytesOut,
+			&r.BytesTotal, &r.Pkts, &r.Flows, &r.Hits, &r.ConnsMax, &r.RateInMax,
+			&r.RateOutMax, &r.Samples, &out.Total); err != nil {
+			return out, err
+		}
+		r.Key = key
+		if windowSec > 0 {
+			r.AvgInBps = int64(float64(model.Deref(r.BytesIn)) * 8 / windowSec)
+			r.AvgOutBps = int64(float64(model.Deref(r.BytesOut)) * 8 / windowSec)
+		}
+		out.Rows = append(out.Rows, r)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
+	if q.Dim == "ifname" {
+		return s.topIfname(ctx, q)
+	}
 	conf, ok := dimConfs[q.Dim]
 	if !ok {
 		return TopResult{}, fmt.Errorf("未知维度 %q", q.Dim)
@@ -478,6 +556,7 @@ type SessionFilter struct {
 	Proto    int
 	Sport    int
 	Dport    int
+	IfName   string
 	MinBytes int64
 	CursorTS time.Time
 	CursorID int64
@@ -561,6 +640,9 @@ func (s *Store) Sessions(ctx context.Context, f SessionFilter) (SessionResult, e
 	}
 	if f.Dport > 0 {
 		add("dport=$%d", f.Dport)
+	}
+	if f.IfName != "" {
+		add("ifname=$%d", f.IfName)
 	}
 	if f.MinBytes > 0 {
 		add("bytes_total>=$%d", f.MinBytes)

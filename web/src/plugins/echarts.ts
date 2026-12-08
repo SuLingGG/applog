@@ -5,7 +5,8 @@ import {
   BarChart,
   PieChart,
   GraphChart,
-  TreemapChart
+  TreemapChart,
+  HeatmapChart
 } from "echarts/charts";
 import {
   GridComponent,
@@ -13,7 +14,8 @@ import {
   LegendComponent,
   DataZoomComponent,
   ToolboxComponent,
-  TitleComponent
+  TitleComponent,
+  VisualMapComponent
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 
@@ -29,12 +31,14 @@ use([
   PieChart,
   GraphChart,
   TreemapChart,
+  HeatmapChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,
   DataZoomComponent,
   ToolboxComponent,
   TitleComponent,
+  VisualMapComponent,
   CanvasRenderer
 ]);
 
