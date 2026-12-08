@@ -4,7 +4,8 @@ import {
   LineChart,
   BarChart,
   PieChart,
-  GraphChart
+  GraphChart,
+  TreemapChart
 } from "echarts/charts";
 import {
   GridComponent,
@@ -27,6 +28,7 @@ use([
   BarChart,
   PieChart,
   GraphChart,
+  TreemapChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,

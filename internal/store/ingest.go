@@ -257,6 +257,7 @@ var snapshotColumns = []string{
 	"in_bps", "out_bps", "in_bps_1s", "out_bps_1s", "in_bps_60s", "out_bps_60s",
 	"online_ms", "live", "top_app", "top_app_name", "top_app_bytes", "app_bytes",
 	"url_live", "last_seen", "trunc",
+	"app_flags", "bridge", "mac", "hostname", "vlan", "vendor", "inblacklist",
 	"d_in_bytes", "d_out_bytes", "d_bytes", "d_pkts", "d_flows", "d_hits", "d_dur_ms",
 	"rate_in_bps", "rate_out_bps", "rate_bps", "prev_ts",
 }
@@ -364,6 +365,7 @@ func (s *Store) applySnapshot(ctx context.Context, tx pgx.Tx, r *model.Record, d
 		key.inBps, key.outBps, key.inBps1s, key.outBps1s, key.inBps60s, key.outBps60s,
 		key.onlineMs, key.live, key.topApp, key.topAppName, key.topAppBytes, key.appBytes,
 		key.urlLive, key.lastSeen, key.trunc,
+		key.appFlags, key.bridge, key.mac, key.hostname, key.vlan, key.vendor, key.inBlacklist,
 		dIn, dOut, dBytes, dPkts, dFlows, dHits, durMs,
 		rateIn, rateOut, rateAny,
 	}
@@ -395,6 +397,12 @@ func (s *Store) applySnapshot(ctx context.Context, tx pgx.Tx, r *model.Record, d
 		key.inBytes, key.outBytes, key.inPkts, key.outPkts, key.flows, key.bytes,
 		key.pkts, key.hits, key.conns); err != nil {
 		return false, fmt.Errorf("更新快照状态: %w", err)
+	}
+
+	if key.kind == model.TypeIP {
+		if err := upsertDeviceAsset(ctx, tx, r.Sender, key, ts); err != nil {
+			return false, err
+		}
 	}
 
 	// 累计量增量写入预聚合（只写真正的新快照，重放不会重复）。
@@ -444,6 +452,34 @@ func (s *Store) applySnapshot(ctx context.Context, tx pgx.Tx, r *model.Record, d
 	return true, nil
 }
 
+// upsertDeviceAsset 把 ip 快照的资产字段写成每设备最新状态；旧时间戳不覆盖新状态。
+func upsertDeviceAsset(ctx context.Context, tx pgx.Tx, sender string, k snapKey, ts time.Time) error {
+	_, err := tx.Exec(ctx, `INSERT INTO device_assets
+		(sender, dev, hostname, mac, bridge, vendor, vlan, ipver, inblacklist,
+		 online_ms, live, conns, in_bytes, out_bytes, in_bps, out_bps, last_ts, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,now())
+		ON CONFLICT (sender, dev) DO UPDATE SET
+			hostname=COALESCE(NULLIF(EXCLUDED.hostname,''), device_assets.hostname),
+			mac=COALESCE(NULLIF(EXCLUDED.mac,''), device_assets.mac),
+			bridge=COALESCE(NULLIF(EXCLUDED.bridge,''), device_assets.bridge),
+			vendor=COALESCE(NULLIF(EXCLUDED.vendor,''), device_assets.vendor),
+			vlan=COALESCE(EXCLUDED.vlan, device_assets.vlan),
+			ipver=COALESCE(EXCLUDED.ipver, device_assets.ipver),
+			inblacklist=COALESCE(EXCLUDED.inblacklist, device_assets.inblacklist),
+			online_ms=COALESCE(EXCLUDED.online_ms, device_assets.online_ms),
+			live=COALESCE(EXCLUDED.live, device_assets.live),
+			conns=COALESCE(EXCLUDED.conns, device_assets.conns),
+			in_bytes=COALESCE(EXCLUDED.in_bytes, device_assets.in_bytes),
+			out_bytes=COALESCE(EXCLUDED.out_bytes, device_assets.out_bytes),
+			in_bps=COALESCE(EXCLUDED.in_bps, device_assets.in_bps),
+			out_bps=COALESCE(EXCLUDED.out_bps, device_assets.out_bps),
+			last_ts=EXCLUDED.last_ts, updated_at=now()
+		WHERE EXCLUDED.last_ts >= device_assets.last_ts`,
+		sender, k.dev, k.hostname, k.mac, k.bridge, k.vendor, k.vlan, k.ipver, k.inBlacklist,
+		k.onlineMs, k.live, k.conns, k.inBytes, k.outBytes, k.inBps, k.outBps, ts)
+	return err
+}
+
 func counterDelta(cur, prev *int64) int64 {
 	if cur == nil || prev == nil {
 		return 0
@@ -475,6 +511,9 @@ type snapKey struct {
 	inBps60s, outBps60s, onlineMs             *int64
 	topApp, topAppBytes, appBytes             *int64
 	topAppName, lastSeen                      any
+	appFlags                                  *int
+	bridge, mac, hostname, vendor             string
+	vlan, inBlacklist                         *int
 }
 
 func (k snapKey) entity() string {
@@ -500,12 +539,15 @@ func snapshotKey(r *model.Record) (snapKey, error) {
 			inBps: v.InBps, outBps: v.OutBps, inBps1s: v.InBps1s, outBps1s: v.OutBps1s,
 			inBps60s: v.InBps60s, outBps60s: v.OutBps60s, onlineMs: v.OnlineMs, live: v.Live,
 			topApp: v.TopApp, topAppName: v.TopAppName, topAppBytes: v.TopAppBytes,
-			appBytes: v.AppBytes, trunc: v.Trunc}, nil
+			appBytes: v.AppBytes, trunc: v.Trunc, vlan: v.Vlan,
+			bridge: v.Bridge, mac: v.Mac, hostname: v.Hostname, vendor: v.Vendor,
+			inBlacklist: v.InBlacklist}, nil
 	case model.TypeApp:
 		v := r.App
 		return snapKey{kind: v.T, dev: v.Dev, appID: v.AppID, ipver: v.IPVer,
 			appName: v.AppName, appNameZh: v.AppNameZh, appCategory: v.AppCategory,
-			appCatID: v.AppCatID, conns: v.Conns, flows: v.Flows, bytes: v.Bytes, pkts: v.Pkts}, nil
+			appCatID: v.AppCatID, conns: v.Conns, flows: v.Flows, bytes: v.Bytes, pkts: v.Pkts,
+			appFlags: v.AppFlags}, nil
 	case model.TypeDomain:
 		v := r.Domain
 		appID := model.Deref(v.AppID)

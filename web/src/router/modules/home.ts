@@ -67,6 +67,15 @@ export default {
       }
     },
     {
+      path: "/assets",
+      name: "Assets",
+      component: () => import("@/views/assets/index.vue"),
+      meta: {
+        title: "设备资产",
+        icon: "ep/cpu"
+      }
+    },
+    {
       path: "/devices/:dev",
       name: "DeviceDetail",
       component: () => import("@/views/devices/detail.vue"),

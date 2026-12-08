@@ -214,34 +214,47 @@ const protocolOption = computed<EChartsCoreOption>(() => {
   const rows = (data.value?.protocols ?? []).filter(
     item => Number(item.bytes_total ?? 0) > 0
   );
+  const total = rows.reduce((sum, item) => sum + Number(item.bytes_total ?? 0), 0);
   return {
-    color: ["#5b8ff9", "#5ad8a6", "#5d7092", "#f6bd16", "#6f5ef9", "#6dc8ec", "#945fb9", "#ff9845"],
+    color: ["#1677ff", "#5ad8a6", "#f6bd16", "#6f5ef9", "#6dc8ec", "#945fb9", "#ff9845", "#5d7092"],
     tooltip: {
-      trigger: "item",
       backgroundColor: "#fff",
       borderColor: "#e8e8e8",
       textStyle: { color: "#1f1f1f", fontSize: 12 },
       extraCssText: "box-shadow: 0 6px 16px rgba(0,0,0,.08); border-radius: 8px;",
-      formatter: (params: any) =>
-        `${params.marker}${params.name}<br/>${formatBytes(params.value)}（${params.percent}%）`
-    },
-    legend: {
-      bottom: 0,
-      type: "scroll",
-      icon: "circle",
-      itemWidth: 8,
-      itemHeight: 8,
-      textStyle: { fontSize: 12, color: "#737373" }
+      formatter: (params: any) => {
+        const pct = total ? ((Number(params.value) / total) * 100).toFixed(1) : "0";
+        return `${params.marker}${params.name}<br/>${formatBytes(params.value)}（${pct}%）`;
+      }
     },
     series: [
       {
-        name: "协议分布",
-        type: "pie",
-        radius: ["52%", "72%"],
-        center: ["50%", "42%"],
-        avoidLabelOverlap: true,
-        itemStyle: { borderRadius: 4, borderColor: "#fff", borderWidth: 2 },
-        label: { show: false },
+        name: "协议流量",
+        type: "treemap",
+        top: 4,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        roam: false,
+        nodeClick: "zoomToNode",
+        breadcrumb: { show: false },
+        label: {
+          show: true,
+          formatter: (params: any) => {
+            const pct = total ? ((Number(params.value) / total) * 100).toFixed(1) : "0";
+            return `${params.name}\n${pct}%`;
+          },
+          fontSize: 12,
+          color: "#fff",
+          textShadowBlur: 2,
+          textShadowColor: "rgba(0,0,0,.25)"
+        },
+        upperLabel: { show: false },
+        itemStyle: { borderColor: "#fff", borderWidth: 3, gapWidth: 3, borderRadius: 6 },
+        levels: [
+          { itemStyle: { borderColor: "#fff", borderWidth: 0, gapWidth: 3 } },
+          { colorSaturation: [0.35, 0.65], itemStyle: { borderColor: "#fff", borderWidth: 2, gapWidth: 2 } }
+        ],
         data: rows.map(item => ({
           name: item.label || item.key,
           value: Number(item.bytes_total ?? 0)
@@ -368,8 +381,8 @@ const topTables = computed(() => [
       <el-card shadow="never" class="panel pie-panel">
         <template #header>
           <div class="panel-head">
-            <span class="panel-title">协议分布</span>
-            <span class="panel-hint">按字节数</span>
+            <span class="panel-title">协议流量构成</span>
+            <span class="panel-hint">面积 = 字节数 · 点击色块下钻</span>
           </div>
         </template>
         <ReChart :option="protocolOption" :loading="loading" height="340px" />

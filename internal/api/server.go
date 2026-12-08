@@ -37,6 +37,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/dns", s.requireAuth(s.handleDNS))
 	mux.HandleFunc("GET /api/v1/traffic", s.requireAuth(s.handleTraffic))
 	mux.HandleFunc("GET /api/v1/devices", s.requireAuth(s.handleDevices))
+	mux.HandleFunc("GET /api/v1/assets", s.requireAuth(s.handleAssets))
 	mux.HandleFunc("GET /api/v1/quality", s.requireAuth(s.handleQuality))
 	mux.HandleFunc("GET /api/v1/export/top", s.requireAuth(s.handleExportTop))
 	mux.HandleFunc("GET /api/v1/export/sessions", s.requireAuth(s.handleExportSessions))
@@ -249,6 +250,15 @@ func (s *Server) handleDevices(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("设备查询失败: %v", err)
 		writeErr(w, http.StatusInternalServerError, "查询失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"rows": rows})
+}
+
+func (s *Server) handleAssets(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.st.Assets(r.Context(), qstr(r, "sender"), qstr(r, "search"), qint(r, "limit", 500))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "查询设备资产失败")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"rows": rows})

@@ -189,6 +189,7 @@ GET  /api/v1/sessions           flow_events keyset 分页
 GET  /api/v1/dns                DNS keyset 分页
 GET  /api/v1/traffic            策略命中事件
 GET  /api/v1/devices            设备、能力、采样率
+GET  /api/v1/assets             ip 快照设备资产（主机名/MAC/网桥/在线）
 GET  /api/v1/quality            接入质量（batch/丢弃/延迟）
 GET  /metrics                   Prometheus 文本指标
 GET  /healthz                   PG 健康检查
