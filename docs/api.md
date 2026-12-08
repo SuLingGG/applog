@@ -18,6 +18,25 @@
 
 → `{"username":"admin","role":"admin"}`
 
+### POST /api/v1/auth/password
+
+```json
+{"old_password":"admin","new_password":"newpass123"}
+```
+
+→ `200 {"ok":true}`；旧密码错误 `400`。只改当前 token 对应用户。
+
+### 用户管理（仅 admin）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/users` | 用户列表（不含密码 hash） |
+| POST | `/api/v1/users` | `{"username","password","role":"admin\|viewer"}` |
+| PATCH | `/api/v1/users/{username}` | `{"role","disabled","password"}`，字段可选 |
+
+- viewer 只能查询/导出；users 写接口返回 `403`。
+- 首个 admin 由 `APPLOG_ADMIN_USER`/`APPLOG_ADMIN_PASSWORD` 在首次启动时创建；之后改环境变量不会重置已有密码。
+
 ## 总览
 
 ### GET /api/v1/overview?from=&to=&sender=&dev=
@@ -145,4 +164,4 @@ keyset 分页：`next_cursor` 是不透明字符串，原样回传即可。
 - 响应：`text/csv; charset=utf-8`，带 UTF-8 BOM，`Content-Disposition: attachment`。
 - 鉴权：`Authorization: Bearer <token>`，与查询接口一致。
 - 限流：单实例同时只允许一个导出任务，重复请求返回 `429`。
-- 导出时间范围沿用查询参数，最长 30 天；超过行数上限时截断，不报错。
+- 导出时间范围沿用查询参数；自定义区间可更早，超过行数上限时截断，不报错。
