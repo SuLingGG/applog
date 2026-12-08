@@ -76,6 +76,12 @@
 - 异常中心：体验/行为/域名启发式异常汇总。
 - 地理/ISP：Top country/isp 维度与字段消费；appdpi 需求见 docs/APPDI-CHANGES.md。
 
+### 新增
+
+- 保存视图：按用户保存页面/参数，Top 可一键保存，列表页可打开/删除。
+- 定时报表：每 N 小时生成 24h Markdown 摘要，支持 webhook POST；页面查看最近报告与状态。
+- `docs/APPDI-CHANGES.md`：地理/运营商、链路带宽、完整策略事件的 appdpi 需求。
+
 ### 修复
 
 - 兼容 appdpi `c0596ca` 的 Authorization 头缺少 CRLF 的缺陷，避免启用 token 时 ingest 永久 401、spool 无法排空。

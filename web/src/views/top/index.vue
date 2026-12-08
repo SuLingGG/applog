@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
-import { ElMessage } from "element-plus";
-import { useRouter } from "vue-router";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { useRoute, useRouter } from "vue-router";
 import TimeRange from "@/components/TimeRange/index.vue";
 import AppPager from "@/components/AppPager/index.vue";
 import {
   createExportJob,
+  createSavedView,
   exportCSV,
   getDevices,
   getTop,
@@ -26,6 +27,11 @@ import {
 defineOptions({ name: "TopRank" });
 
 const router = useRouter();
+const route = useRoute();
+const queryText = (key: string): string => {
+  const value = route.query[key];
+  return typeof value === "string" ? value : "";
+};
 const loading = ref(false);
 const devices = ref<DeviceRow[]>([]);
 const rows = ref<TopRow[]>([]);
@@ -33,13 +39,17 @@ const total = ref(0);
 const page = ref(1);
 const pageSize = ref(20);
 const preset = ref<TimePreset>("24h");
-const range = ref(presetRange("24h"));
+const range = ref(
+  queryText("from") && queryText("to")
+    ? { from: queryText("from"), to: queryText("to") }
+    : presetRange("24h")
+);
 
 const filters = reactive({
-  dim: "app" as TopDim,
-  metric: "bytes" as TopMetric,
-  sender: "",
-  search: ""
+  dim: (queryText("dim") || "app") as TopDim,
+  metric: (queryText("metric") || "bytes") as TopMetric,
+  sender: queryText("sender"),
+  search: queryText("search")
 });
 const sortField = ref<TopSortField | "">("");
 const sortOrder = ref<"asc" | "desc">("desc");
@@ -181,6 +191,27 @@ async function exportTopRows() {
   }
 }
 
+async function saveView() {
+  try {
+    const { value } = await ElMessageBox.prompt("视图名称", "保存当前视图", {
+      inputPlaceholder: "如：财务部 Top 应用",
+      confirmButtonText: "保存",
+      cancelButtonText: "取消"
+    });
+    await createSavedView(value, "/top", {
+      dim: filters.dim,
+      metric: filters.metric,
+      from: range.value.from,
+      to: range.value.to,
+      sender: filters.sender,
+      search: filters.search
+    });
+    ElMessage.success("已保存，可在「保存视图」打开");
+  } catch {
+    /* 取消或失败不打扰 */
+  }
+}
+
 async function exportBackground() {
   bgExporting.value = true;
   try {
@@ -304,6 +335,7 @@ onMounted(async () => {
         <el-button type="primary" :loading="loading" @click="search">查询</el-button>
         <el-button :loading="exporting" @click="exportTopRows">导出 CSV</el-button>
         <el-button :loading="bgExporting" @click="exportBackground">后台导出</el-button>
+        <el-button @click="saveView">保存视图</el-button>
       </div>
 
     <el-card shadow="never" class="table-card">

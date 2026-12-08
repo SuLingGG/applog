@@ -219,3 +219,22 @@ hits/devices/dsts/first/last）、`device_rows`（dev/hits/policies/dsts/first/l
 参数：`from` `to` `sender`。
 汇总体验（重传/RTT）、设备（fan-out、IP↔MAC）与域名（NXDOMAIN）启发式异常，返回
 `items[{kind,severity,entity,metric,value,detail}]`；不持久化告警状态。
+
+## 保存视图与定时报表
+
+### GET/POST `/api/v1/views`，DELETE `/api/v1/views/{id}`
+
+保存视图按登录用户隔离：`{"name","path","params":{...}}`；`params` 会作为 query 打开页面。
+只允许 `path` 以 `/` 开头。
+
+### GET/POST `/api/v1/reports`，DELETE `/api/v1/reports/{id}`
+
+创建定时摘要：`{"name","interval_hours","webhook"}`。调度器每分钟检查到期任务，生成最近
+24 小时 Markdown 摘要；配置 `webhook` 时 POST：
+
+```json
+{"name":"日报","generated_at":"...","markdown":"# applog 日报 ..."}
+```
+
+状态：`ok` / `error` / `webhook_error`；`last_report` 保留最近一次内容供页面查看。
+webhook 仅允许 http(s)，超时 10 秒；不做重试/抑制，失败只记录状态。

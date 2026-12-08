@@ -33,7 +33,7 @@ func testStore(t *testing.T) *Store {
 	}
 	_, err = st.pool.Exec(ctx, `TRUNCATE devices, apps, domains, interfaces, ingest_batches,
 		ingest_errors, snapshot_state, flow_events, dns_events, traffic_events, snapshots_1m,
-		agg_1m, agg_1h, agg_1d, device_assets, export_jobs`)
+		agg_1m, agg_1h, agg_1d, device_assets, export_jobs, saved_views, report_schedules`)
 	if err != nil {
 		t.Fatalf("清空测试库: %v", err)
 	}

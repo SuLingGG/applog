@@ -140,6 +140,24 @@ export default {
       }
     },
     {
+      path: "/saved-views",
+      name: "SavedViews",
+      component: () => import("@/views/savedViews/index.vue"),
+      meta: {
+        title: "保存视图",
+        icon: "ep/collection"
+      }
+    },
+    {
+      path: "/reports",
+      name: "Reports",
+      component: () => import("@/views/reports/index.vue"),
+      meta: {
+        title: "定时报表",
+        icon: "ep/document"
+      }
+    },
+    {
       path: "/quality",
       name: "Quality",
       component: () => import("@/views/quality/index.vue"),
