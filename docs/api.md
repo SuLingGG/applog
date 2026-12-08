@@ -207,3 +207,15 @@ RTT 只统计 `rtt_us>0` 的流，缺失单独计数；重传率 = 重传数 / �
 返回每设备 `flows/bytes/peers/domains/short_flows/new/fanout_alert`，以及
 `conflict_ips`（同 IP 多 MAC）和 `conflict_macs`（同 MAC 多 IP）。
 `first_seen` 来自 `device_assets`，用最早 ip 快照回填；fan-out 是启发式（>=20 且 > 中位数 3 倍）。
+
+### GET /api/v1/traffic/intel
+
+参数：`from` `to` `sender` `limit`。
+返回策略命中汇总：`total/devices/policies/dryrun`、`policy_rows`（policy_id/kind/mode/app/
+hits/devices/dsts/first/last）、`device_rows`（dev/hits/policies/dsts/first/last）。
+
+### GET /api/v1/anomalies
+
+参数：`from` `to` `sender`。
+汇总体验（重传/RTT）、设备（fan-out、IP↔MAC）与域名（NXDOMAIN）启发式异常，返回
+`items[{kind,severity,entity,metric,value,detail}]`；不持久化告警状态。

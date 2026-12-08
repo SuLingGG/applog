@@ -67,6 +67,15 @@
 - 总览趋势支持「趋势/热力」切换，热力图按天×小时展示流量分布。
 - 新增 `docs/PANALOG-GAP.md`，并完成真实 appdpi 的 8 类日志端到端验证（含策略命中 traffic）。
 
+### 新增
+
+- 网络体验页/API：RTT p50/p95、重传率、MSS、缺失 RTT，按应用/接口/域名聚合，气泡散点。
+- 域名情报：当前 vs 上一窗口、新增/上升/下降、NXDOMAIN、DNS→flow 5 分钟关联。
+- 设备行为：新设备、fan-out、IP↔MAC 冲突、短连接/独立对端。
+- 策略分析：按策略/设备聚合命中、dryrun。
+- 异常中心：体验/行为/域名启发式异常汇总。
+- 地理/ISP：Top country/isp 维度与字段消费；appdpi 需求见 docs/APPDI-CHANGES.md。
+
 ### 修复
 
 - 兼容 appdpi `c0596ca` 的 Authorization 头缺少 CRLF 的缺陷，避免启用 token 时 ingest 永久 401、spool 无法排空。

@@ -67,6 +67,15 @@ export default {
       }
     },
     {
+      path: "/traffic-intel",
+      name: "TrafficIntel",
+      component: () => import("@/views/trafficIntel/index.vue"),
+      meta: {
+        title: "策略分析",
+        icon: "ep/data-line"
+      }
+    },
+    {
       path: "/traffic",
       name: "Traffic",
       component: () => import("@/views/traffic/index.vue"),
@@ -119,6 +128,15 @@ export default {
       meta: {
         title: "导出任务",
         icon: "ep/download"
+      }
+    },
+    {
+      path: "/anomalies",
+      name: "Anomalies",
+      component: () => import("@/views/anomalies/index.vue"),
+      meta: {
+        title: "异常中心",
+        icon: "ep/warning"
       }
     },
     {
