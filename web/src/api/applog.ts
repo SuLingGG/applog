@@ -113,7 +113,7 @@ export interface OverviewResult {
   categories: ProtocolRow[];
 }
 
-export type TopDim = "app" | "domain" | "peer" | "dev" | "port" | "ifname";
+export type TopDim = "app" | "domain" | "peer" | "dev" | "port" | "ifname" | "country" | "isp";
 export type TopSortField =
   | "bytes_total"
   | "bytes_in"
@@ -307,6 +307,11 @@ export interface TrafficRow {
   policy_id?: number;
   desc?: string;
   mode?: string;
+  country?: string;
+  province?: string;
+  city?: string;
+  isp?: string;
+  asn?: number;
   sender?: string;
 }
 

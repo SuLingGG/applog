@@ -132,9 +132,9 @@ func topSortExpr(field string) (string, bool) {
 }
 
 // Top 执行服务端分页的 Top 查询。
-// topIfname 直接按 flow_events.ifname 聚合。接口维度没有预聚合，查询范围受前端 30 天限制；
-// 这样不必为低频维度改 agg 表主键。
-func (s *Store) topIfname(ctx context.Context, q TopQuery) (TopResult, error) {
+// topFlowDim 直接按 flow_events 的接口/国家/ISP 列聚合；这些维度没有预聚合，
+// 查询范围受前端 30 天限制。字段名来自固定白名单，不拼用户输入。
+func (s *Store) topFlowDim(ctx context.Context, q TopQuery, col string) (TopResult, error) {
 	if q.Page < 1 {
 		q.Page = 1
 	}
@@ -152,7 +152,7 @@ func (s *Store) topIfname(ctx context.Context, q TopQuery) (TopResult, error) {
 	}
 	if q.Search != "" {
 		args = append(args, "%"+q.Search+"%")
-		conds = append(conds, fmt.Sprintf("ifname ILIKE $%d", len(args)))
+		conds = append(conds, fmt.Sprintf(col+" ILIKE $%d", len(args)))
 	}
 	orderExpr := "sum(COALESCE(bytes_total,0))"
 	switch q.Sort {
@@ -170,9 +170,9 @@ func (s *Store) topIfname(ctx context.Context, q TopQuery) (TopResult, error) {
 		orderDir = "ASC"
 	}
 	args = append(args, q.Limit, (q.Page-1)*q.Limit)
-	sql := fmt.Sprintf(`SELECT COALESCE(NULLIF(ifname,''),'未知') AS key,
+	sql := fmt.Sprintf(`SELECT COALESCE(NULLIF(`+col+`,''),'未知') AS key,
 			0 AS app_id,
-			COALESCE(NULLIF(ifname,''),'未知') AS label,
+			COALESCE(NULLIF(`+col+`,''),'未知') AS label,
 			'' AS app_category,
 			COALESCE(sum(bytes_c2s),0), COALESCE(sum(bytes_s2c),0),
 			COALESCE(sum(bytes_total),0),
@@ -183,7 +183,7 @@ func (s *Store) topIfname(ctx context.Context, q TopQuery) (TopResult, error) {
 		strings.Join(conds, " AND "), orderExpr, orderDir, len(args)-1, len(args))
 	rows, err := s.pool.Query(ctx, sql, args...)
 	if err != nil {
-		return TopResult{}, fmt.Errorf("接口聚合: %w", err)
+		return TopResult{}, fmt.Errorf("流量维度聚合: %w", err)
 	}
 	defer rows.Close()
 	out := TopResult{Page: q.Page, Limit: q.Limit, Rows: []TopRow{}}
@@ -208,8 +208,13 @@ func (s *Store) topIfname(ctx context.Context, q TopQuery) (TopResult, error) {
 }
 
 func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
-	if q.Dim == "ifname" {
-		return s.topIfname(ctx, q)
+	switch q.Dim {
+	case "ifname":
+		return s.topFlowDim(ctx, q, "ifname")
+	case "country":
+		return s.topFlowDim(ctx, q, "country")
+	case "isp":
+		return s.topFlowDim(ctx, q, "isp")
 	}
 	conf, ok := dimConfs[q.Dim]
 	if !ok {
@@ -594,6 +599,11 @@ type SessionRow struct {
 	RetransS2C  *int      `json:"retrans_s2c,omitempty"`
 	IfName      string    `json:"ifname,omitempty"`
 	Mac         string    `json:"mac,omitempty"`
+	Country     string    `json:"country,omitempty"`
+	Province    string    `json:"province,omitempty"`
+	City        string    `json:"city,omitempty"`
+	ISP         string    `json:"isp,omitempty"`
+	ASN         *int64    `json:"asn,omitempty"`
 	Sender      string    `json:"sender"`
 }
 
@@ -656,7 +666,8 @@ func (s *Store) Sessions(ctx context.Context, f SessionFilter) (SessionResult, e
 			COALESCE(app_name,''), COALESCE(app_name_zh,''), COALESCE(app_category,''),
 			COALESCE(domain,''), pkts_c2s, pkts_s2c, bytes_c2s, bytes_s2c,
 			bytes_total, dur_ms, first_seen_ms, last_seen_ms, tcp_state, rtt_us, clnt_us, mss,
-			retrans_c2s, retrans_s2c, COALESCE(ifname,''), COALESCE(mac,''), sender
+			retrans_c2s, retrans_s2c, COALESCE(ifname,''), COALESCE(mac,''),
+			COALESCE(country,''), COALESCE(province,''), COALESCE(city,''), COALESCE(isp,''), asn, sender
 		FROM flow_events WHERE %s ORDER BY ts DESC, id DESC LIMIT $%d`,
 		strings.Join(conds, " AND "), len(args))
 	rows, err := s.pool.Query(ctx, sql, args...)
@@ -671,7 +682,8 @@ func (s *Store) Sessions(ctx context.Context, f SessionFilter) (SessionResult, e
 			&r.Sport, &r.Dport, &r.AppID, &r.AppName, &r.AppNameZh, &r.AppCategory, &r.Domain,
 			&r.PktsC2S, &r.PktsS2C, &r.BytesC2S, &r.BytesS2C, &r.BytesTotal, &r.DurMS,
 			&r.FirstSeenMS, &r.LastSeenMS, &r.TCPState, &r.RTTUS, &r.ClntUS, &r.MSS,
-			&r.RetransC2S, &r.RetransS2C, &r.IfName, &r.Mac, &r.Sender); err != nil {
+			&r.RetransC2S, &r.RetransS2C, &r.IfName, &r.Mac, &r.Country, &r.Province,
+			&r.City, &r.ISP, &r.ASN, &r.Sender); err != nil {
 			return res, err
 		}
 		res.Rows = append(res.Rows, r)
@@ -714,6 +726,11 @@ type DNSRow struct {
 	AppCategory string    `json:"app_category,omitempty"`
 	RCode       *int      `json:"rcode,omitempty"`
 	Mac         string    `json:"mac,omitempty"`
+	Country     string    `json:"country,omitempty"`
+	Province    string    `json:"province,omitempty"`
+	City        string    `json:"city,omitempty"`
+	ISP         string    `json:"isp,omitempty"`
+	ASN         *int64    `json:"asn,omitempty"`
 	Sender      string    `json:"sender"`
 }
 
@@ -760,7 +777,8 @@ func (s *Store) DNS(ctx context.Context, f DNSFilter) (DNSResult, error) {
 	}
 	args = append(args, f.Limit+1)
 	sql := fmt.Sprintf(`SELECT id, ts, dev, COALESCE(peer,''), qname, qtype, COALESCE(a,''), app_id,
-			COALESCE(app_name,''), COALESCE(app_category,''), rcode, COALESCE(mac,''), sender
+			COALESCE(app_name,''), COALESCE(app_category,''), rcode, COALESCE(mac,''),
+			COALESCE(country,''), COALESCE(province,''), COALESCE(city,''), COALESCE(isp,''), asn, sender
 		FROM dns_events WHERE %s ORDER BY ts DESC, id DESC LIMIT $%d`,
 		strings.Join(conds, " AND "), len(args))
 	rows, err := s.pool.Query(ctx, sql, args...)
@@ -772,7 +790,8 @@ func (s *Store) DNS(ctx context.Context, f DNSFilter) (DNSResult, error) {
 	for rows.Next() {
 		var r DNSRow
 		if err := rows.Scan(&r.ID, &r.TS, &r.Dev, &r.Peer, &r.QName, &r.QType, &r.A,
-			&r.AppID, &r.AppName, &r.AppCategory, &r.RCode, &r.Mac, &r.Sender); err != nil {
+			&r.AppID, &r.AppName, &r.AppCategory, &r.RCode, &r.Mac, &r.Country,
+			&r.Province, &r.City, &r.ISP, &r.ASN, &r.Sender); err != nil {
 			return res, err
 		}
 		res.Rows = append(res.Rows, r)
@@ -812,6 +831,11 @@ type TrafficRow struct {
 	PolicyID    *int      `json:"policy_id,omitempty"`
 	Description string    `json:"desc,omitempty"`
 	Mode        string    `json:"mode,omitempty"`
+	Country     string    `json:"country,omitempty"`
+	Province    string    `json:"province,omitempty"`
+	City        string    `json:"city,omitempty"`
+	ISP         string    `json:"isp,omitempty"`
+	ASN         *int64    `json:"asn,omitempty"`
 	Sender      string    `json:"sender"`
 }
 
@@ -859,7 +883,8 @@ func (s *Store) Traffic(ctx context.Context, f TrafficFilter) (TrafficResult, er
 	args = append(args, f.Limit+1)
 	sql := fmt.Sprintf(`SELECT id, ts, COALESCE(wall_time,''), COALESCE(kind,''), dev, COALESCE(dst,''),
 			sport, dport, proto, COALESCE(appname,''), COALESCE(appcname,''), policy_id,
-			COALESCE(description,''), COALESCE(mode,''), sender
+			COALESCE(description,''), COALESCE(mode,''),
+			COALESCE(country,''), COALESCE(province,''), COALESCE(city,''), COALESCE(isp,''), asn, sender
 		FROM traffic_events WHERE %s ORDER BY ts DESC, id DESC LIMIT $%d`,
 		strings.Join(conds, " AND "), len(args))
 	rows, err := s.pool.Query(ctx, sql, args...)
@@ -872,7 +897,7 @@ func (s *Store) Traffic(ctx context.Context, f TrafficFilter) (TrafficResult, er
 		var r TrafficRow
 		if err := rows.Scan(&r.ID, &r.TS, &r.WallTime, &r.Kind, &r.Dev, &r.Dst, &r.Sport,
 			&r.Dport, &r.Proto, &r.AppName, &r.AppCName, &r.PolicyID, &r.Description,
-			&r.Mode, &r.Sender); err != nil {
+			&r.Mode, &r.Country, &r.Province, &r.City, &r.ISP, &r.ASN, &r.Sender); err != nil {
 			return res, err
 		}
 		res.Rows = append(res.Rows, r)
