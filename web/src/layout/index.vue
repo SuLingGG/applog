@@ -28,6 +28,7 @@ import LayNavbar from "./components/lay-navbar/index.vue";
 import LayContent from "./components/lay-content/index.vue";
 import LaySetting from "./components/lay-setting/index.vue";
 import NavVertical from "./components/lay-sidebar/NavVertical.vue";
+import TopbarLogo from "./components/lay-sidebar/components/TopbarLogo.vue";
 import NavHorizontal from "./components/lay-sidebar/NavHorizontal.vue";
 import BackTopIcon from "@/assets/svg/back_top.svg?component";
 
@@ -141,6 +142,7 @@ const LayHeader = defineComponent({
       },
       {
         default: () => [
+          !pureSetting.hiddenSideBar ? h(TopbarLogo) : null,
           !pureSetting.hiddenSideBar &&
           (layout.value.includes("vertical") || layout.value.includes("mix"))
             ? h(LayNavbar)

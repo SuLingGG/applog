@@ -88,8 +88,8 @@ func (s *Store) Ingest(ctx context.Context, recs []*model.Record, rejects []mode
 	res.BatchID = batchID
 	for _, rej := range rejects {
 		if _, err := tx.Exec(ctx, `INSERT INTO ingest_errors
-			(batch_id, sender, boot, type, seq, reason, line) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-			batchID, nullStr(rej.Sender), nullInt(rej.Boot), nullStr(rej.Type), nullInt(rej.Seq),
+			(batch_id, received_at, sender, boot, type, seq, reason, line) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+			batchID, meta.ReceivedAt, nullStr(rej.Sender), nullInt(rej.Boot), nullStr(rej.Type), nullInt(rej.Seq),
 			rej.Reason, truncate(rej.Line, 4096)); err != nil {
 			return res, fmt.Errorf("写死信: %w", err)
 		}

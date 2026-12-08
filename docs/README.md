@@ -6,6 +6,7 @@
 | [`SCHEDULE.md`](SCHEDULE.md) | 第一轮收尾排期（S1-S8）、门禁、风险与后置项 |
 | [`PLAN.md`](PLAN.md) | 第一轮范围、目录结构、schema/API/页面计划 |
 | [`api.md`](api.md) | `/api/v1/*` 与 `/v1/ingest` 的 HTTP 契约 |
+| [`DESIGN.md`](DESIGN.md) | 前端设计规范：色彩/间距、卡片、表格、图例、弹窗、页面映射 |
 | [`appdpi-bug-http-auth.md`](appdpi-bug-http-auth.md) | appdpi `c0596ca` 的 Authorization 头缺 CRLF（含证据与兼容处理） |
 | [`../AGENTS.md`](../AGENTS.md) | 代理/贡献者规则、门禁、配置面与证据边界 |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | 使用者可感知的变更 |

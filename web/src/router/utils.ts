@@ -182,11 +182,14 @@ function handleAsyncRoutes(routeList) {
     usePermissionStoreHook().handleWholeMenus(routeList);
   }
   if (!useMultiTagsStoreHook().getMultiTagsCache) {
+    // routerArrays 自带首页；flatteningRoutes 里的 fixedTag 首页会与它重复，先按 path 去重
+    const fixedRoutes = usePermissionStoreHook().flatteningRoutes.filter(
+      v =>
+        v?.meta?.fixedTag && !routerArrays.some(item => item.path === v.path)
+    );
     useMultiTagsStoreHook().handleTags("equal", [
       ...routerArrays,
-      ...usePermissionStoreHook().flatteningRoutes.filter(
-        v => v?.meta?.fixedTag
-      )
+      ...fixedRoutes
     ]);
   }
   addPathMatch();

@@ -31,6 +31,7 @@ type TopQuery struct {
 	From   time.Time
 	To     time.Time
 	Sender string
+	Dev    string
 	Search string
 	Page   int
 	Limit  int
@@ -126,6 +127,10 @@ func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 	if q.Sender != "" {
 		args = append(args, q.Sender)
 		conds = append(conds, fmt.Sprintf("sender=$%d", len(args)))
+	}
+	if q.Dev != "" {
+		args = append(args, q.Dev)
+		conds = append(conds, fmt.Sprintf("dev=$%d", len(args)))
 	}
 	if q.Search != "" && len(conf.search) > 0 {
 		args = append(args, "%"+q.Search+"%")
@@ -251,8 +256,8 @@ func (s *Store) Sampling(ctx context.Context) (json.RawMessage, bool, error) {
 	return json.RawMessage(raw), sampled, nil
 }
 
-// Overview 汇总 KPI、趋势、Top 与分布。
-func (s *Store) Overview(ctx context.Context, from, to time.Time, sender string) (Overview, error) {
+// Overview 汇总 KPI、趋势、Top 与分布。dev 非空时用于内网设备详情。
+func (s *Store) Overview(ctx context.Context, from, to time.Time, sender, dev string) (Overview, error) {
 	table, interval := aggTableFor(from, to)
 	out := Overview{From: from, To: to, Interval: interval, Trend: []TrendPoint{},
 		TopApps: []TopRow{}, TopDomains: []TopRow{}, TopPeers: []TopRow{}, TopDevs: []TopRow{},
@@ -264,11 +269,15 @@ func (s *Store) Overview(ctx context.Context, from, to time.Time, sender string)
 	}
 	out.Sampling, out.Sampled = raw, sampled
 
-	senderCond := ""
+	extra := ""
 	args := []any{from, to}
 	if sender != "" {
 		args = append(args, sender)
-		senderCond = fmt.Sprintf(" AND sender=$%d", len(args))
+		extra += fmt.Sprintf(" AND sender=$%d", len(args))
+	}
+	if dev != "" {
+		args = append(args, dev)
+		extra += fmt.Sprintf(" AND dev=$%d", len(args))
 	}
 
 	// KPI：设备维度来自 ip 快照累计 counters。
@@ -276,7 +285,7 @@ func (s *Store) Overview(ctx context.Context, from, to time.Time, sender string)
 			COALESCE(sum(bytes_in),0), COALESCE(sum(bytes_out),0), COALESCE(sum(bytes_total),0),
 			COALESCE(sum(pkts),0), COALESCE(sum(flows),0), COALESCE(max(conns_max),0),
 			COALESCE(max(rate_in_max),0), COALESCE(max(rate_out_max),0)
-		FROM %s WHERE kind='dev' AND bucket>=$1 AND bucket<$2%s`, table, senderCond), args...).
+		FROM %s WHERE kind='dev' AND bucket>=$1 AND bucket<$2%s`, table, extra), args...).
 		Scan(&out.KPI.BytesIn, &out.KPI.BytesOut, &out.KPI.BytesTotal, &out.KPI.Pkts,
 			&out.KPI.Flows, &out.KPI.PeakConns, &out.KPI.PeakInBps, &out.KPI.PeakOutBps)
 	if err != nil {
@@ -290,26 +299,40 @@ func (s *Store) Overview(ctx context.Context, from, to time.Time, sender string)
 
 	_ = s.pool.QueryRow(ctx, fmt.Sprintf(
 		`SELECT COALESCE(sum(flows),0) FROM %s WHERE kind='port' AND bucket>=$1 AND bucket<$2%s`,
-		table, senderCond), args...).Scan(&out.KPI.Sessions)
+		table, extra), args...).Scan(&out.KPI.Sessions)
 	_ = s.pool.QueryRow(ctx, fmt.Sprintf(
 		`SELECT COALESCE(sum(flows),0) FROM %s WHERE kind='app' AND bucket>=$1 AND bucket<$2%s`,
-		table, senderCond), args...).Scan(&out.KPI.Flows)
+		table, extra), args...).Scan(&out.KPI.Flows)
 	_ = s.pool.QueryRow(ctx, fmt.Sprintf(
 		`SELECT count(DISTINCT app_id) FROM %s WHERE kind='app' AND bucket>=$1 AND bucket<$2%s`,
-		table, senderCond), args...).Scan(&out.KPI.Apps)
-	_ = s.pool.QueryRow(ctx, fmt.Sprintf(
-		`SELECT count(DISTINCT domain) FROM %s WHERE kind='domain' AND bucket>=$1 AND bucket<$2%s`,
-		table, senderCond), args...).Scan(&out.KPI.Domains)
+		table, extra), args...).Scan(&out.KPI.Apps)
+	if dev != "" {
+		_ = s.pool.QueryRow(ctx,
+			`SELECT count(DISTINCT qname) FROM dns_events WHERE ts>=$1 AND ts<$2 AND dev=$3`,
+			from, to, dev).Scan(&out.KPI.Domains)
+	} else {
+		_ = s.pool.QueryRow(ctx, fmt.Sprintf(
+			`SELECT count(DISTINCT domain) FROM %s WHERE kind='domain' AND bucket>=$1 AND bucket<$2%s`,
+			table, extra), args...).Scan(&out.KPI.Domains)
+	}
 	_ = s.pool.QueryRow(ctx, fmt.Sprintf(
 		`SELECT count(DISTINCT dev) FROM %s WHERE kind='dev' AND bucket>=$1 AND bucket<$2%s`,
-		table, senderCond), args...).Scan(&out.KPI.Devices)
+		table, extra), args...).Scan(&out.KPI.Devices)
 
-	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM dns_events WHERE ts>=$1 AND ts<$2`,
-		from, to).Scan(&out.KPI.DNS); err != nil {
+	dnsArgs := []any{from, to}
+	dnsExtra := ""
+	if dev != "" {
+		dnsArgs = append(dnsArgs, dev)
+		dnsExtra = fmt.Sprintf(" AND dev=$%d", len(dnsArgs))
+	}
+	if err := s.pool.QueryRow(ctx,
+		fmt.Sprintf(`SELECT count(*) FROM dns_events WHERE ts>=$1 AND ts<$2%s`, dnsExtra),
+		dnsArgs...).Scan(&out.KPI.DNS); err != nil {
 		return out, fmt.Errorf("DNS 计数: %w", err)
 	}
-	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM traffic_events WHERE ts>=$1 AND ts<$2`,
-		from, to).Scan(&out.KPI.Traffic); err != nil {
+	if err := s.pool.QueryRow(ctx,
+		fmt.Sprintf(`SELECT count(*) FROM traffic_events WHERE ts>=$1 AND ts<$2%s`, dnsExtra),
+		dnsArgs...).Scan(&out.KPI.Traffic); err != nil {
 		return out, fmt.Errorf("traffic 计数: %w", err)
 	}
 
@@ -317,7 +340,7 @@ func (s *Store) Overview(ctx context.Context, from, to time.Time, sender string)
 	rows, err := s.pool.Query(ctx, fmt.Sprintf(`SELECT bucket,
 			COALESCE(sum(bytes_in),0), COALESCE(sum(bytes_out),0), COALESCE(max(conns_max),0)
 		FROM %s WHERE kind='dev' AND bucket>=$1 AND bucket<$2%s
-		GROUP BY bucket ORDER BY bucket`, table, senderCond), args...)
+		GROUP BY bucket ORDER BY bucket`, table, extra), args...)
 	if err != nil {
 		return out, fmt.Errorf("趋势查询: %w", err)
 	}
@@ -337,7 +360,7 @@ func (s *Store) Overview(ctx context.Context, from, to time.Time, sender string)
 		dest *[]TopRow
 	}{{"app", &out.TopApps}, {"domain", &out.TopDomains}, {"peer", &out.TopPeers}, {"dev", &out.TopDevs}} {
 		r, err := s.Top(ctx, TopQuery{Dim: spec.dim, Metric: "bytes", From: from, To: to,
-			Sender: sender, Page: 1, Limit: limit})
+			Sender: sender, Dev: dev, Page: 1, Limit: limit})
 		if err != nil {
 			return out, err
 		}
@@ -345,23 +368,27 @@ func (s *Store) Overview(ctx context.Context, from, to time.Time, sender string)
 	}
 
 	// 协议分布来自会话（flow 日志关闭时为空，UI 需提示）。
-	out.Protocols, err = s.categoryRows(ctx, table, "port", "proto", from, to, sender)
+	out.Protocols, err = s.categoryRows(ctx, table, "port", "proto", from, to, sender, dev)
 	if err != nil {
 		return out, err
 	}
-	out.Categories, err = s.categoryRows(ctx, table, "app", "app_category", from, to, sender)
+	out.Categories, err = s.categoryRows(ctx, table, "app", "app_category", from, to, sender, dev)
 	if err != nil {
 		return out, err
 	}
 	return out, nil
 }
 
-func (s *Store) categoryRows(ctx context.Context, table, kind, keyCol string, from, to time.Time, sender string) ([]CategoryRow, error) {
+func (s *Store) categoryRows(ctx context.Context, table, kind, keyCol string, from, to time.Time, sender, dev string) ([]CategoryRow, error) {
 	args := []any{from, to}
 	cond := ""
 	if sender != "" {
 		args = append(args, sender)
-		cond = fmt.Sprintf(" AND sender=$%d", len(args))
+		cond += fmt.Sprintf(" AND sender=$%d", len(args))
+	}
+	if dev != "" {
+		args = append(args, dev)
+		cond += fmt.Sprintf(" AND dev=$%d", len(args))
 	}
 	rows, err := s.pool.Query(ctx, fmt.Sprintf(`SELECT %s::text, COALESCE(sum(bytes_total),0)
 		FROM %s WHERE kind='%s' AND bucket>=$1 AND bucket<$2%s
@@ -771,14 +798,25 @@ func (s *Store) Devices(ctx context.Context) ([]DeviceRow, error) {
 }
 
 type Quality struct {
-	Batches     int64        `json:"batches"`
-	Records     int64        `json:"records"`
-	Accepted    int64        `json:"accepted"`
-	Duplicates  int64        `json:"duplicates"`
-	Rejected    int64        `json:"rejected"`
-	Expired     int64        `json:"expired"`
-	LastBatchAt *time.Time   `json:"last_batch_at,omitempty"`
-	Devices     []QualityDev `json:"devices"`
+	Batches      int64          `json:"batches"`
+	Records      int64          `json:"records"`
+	Accepted     int64          `json:"accepted"`
+	Duplicates   int64          `json:"duplicates"`
+	Rejected     int64          `json:"rejected"`
+	Expired      int64          `json:"expired"`
+	LastBatchAt  *time.Time     `json:"last_batch_at,omitempty"`
+	Devices      []QualityDev   `json:"devices"`
+	RecentErrors []QualityError `json:"recent_errors"`
+}
+
+// QualityError 是 ingest 死信，用于数据质量页定位坏记录。
+type QualityError struct {
+	ID         int64     `json:"id"`
+	ReceivedAt time.Time `json:"received_at"`
+	Sender     string    `json:"sender,omitempty"`
+	Type       string    `json:"type,omitempty"`
+	Seq        *int64    `json:"seq,omitempty"`
+	Reason     string    `json:"reason"`
 }
 
 type QualityDev struct {
@@ -790,7 +828,7 @@ type QualityDev struct {
 }
 
 func (s *Store) Quality(ctx context.Context, from, to time.Time) (Quality, error) {
-	q := Quality{Devices: []QualityDev{}}
+	q := Quality{Devices: []QualityDev{}, RecentErrors: []QualityError{}}
 	err := s.pool.QueryRow(ctx, `SELECT count(*), COALESCE(sum(records_total),0),
 			COALESCE(sum(accepted),0), COALESCE(sum(duplicates),0), COALESCE(sum(rejected),0),
 			COALESCE(sum(expired),0), max(received_at)
@@ -821,5 +859,22 @@ func (s *Store) Quality(ctx context.Context, from, to time.Time) (Quality, error
 		}
 		q.Devices = append(q.Devices, d)
 	}
-	return q, rows.Err()
+	if err := rows.Err(); err != nil {
+		return q, err
+	}
+	erows, err := s.pool.Query(ctx, `SELECT id, received_at, COALESCE(sender,''), COALESCE(type,''),
+			seq, reason FROM ingest_errors WHERE received_at>=$1 AND received_at<$2
+		ORDER BY id DESC LIMIT 20`, from, to)
+	if err != nil {
+		return q, err
+	}
+	defer erows.Close()
+	for erows.Next() {
+		var e QualityError
+		if err := erows.Scan(&e.ID, &e.ReceivedAt, &e.Sender, &e.Type, &e.Seq, &e.Reason); err != nil {
+			return q, err
+		}
+		q.RecentErrors = append(q.RecentErrors, e)
+	}
+	return q, erows.Err()
 }

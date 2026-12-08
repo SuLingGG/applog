@@ -1,0 +1,291 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from "vue";
+import QueryForm from "@/components/QueryForm/index.vue";
+import AppPager from "@/components/AppPager/index.vue";
+import { getDNS, getDevices, type DeviceRow, type DnsRow } from "@/api/applog";
+import { formatTimestamp, presetRange } from "@/utils/time";
+import { useCursorPage } from "@/utils/useCursorPage";
+
+defineOptions({ name: "DNS" });
+
+const PAGE_SIZE_DEFAULT = 50;
+const devices = ref<DeviceRow[]>([]);
+const range = ref(presetRange("24h"));
+const pageSize = ref(PAGE_SIZE_DEFAULT);
+const drawerVisible = ref(false);
+const activeRow = ref<DnsRow | null>(null);
+
+const filters = reactive({
+  sender: "",
+  dev: "",
+  qname: "",
+  qtype: "",
+  rcode: "",
+  app_id: ""
+});
+
+const qtypes = [
+  { label: "A (1)", value: "1" },
+  { label: "NS (2)", value: "2" },
+  { label: "CNAME (5)", value: "5" },
+  { label: "PTR (12)", value: "12" },
+  { label: "MX (15)", value: "15" },
+  { label: "TXT (16)", value: "16" },
+  { label: "AAAA (28)", value: "28" },
+  { label: "HTTPS (65)", value: "65" }
+];
+
+const rcodes = [
+  { label: "NOERROR (0)", value: "0" },
+  { label: "SERVFAIL (2)", value: "2" },
+  { label: "NXDOMAIN (3)", value: "3" },
+  { label: "REFUSED (5)", value: "5" }
+];
+
+const senders = computed(() =>
+  devices.value.map(item => ({ label: item.sender, value: item.sender }))
+);
+
+function qtypeLabel(value?: number): string {
+  return qtypes.find(item => item.value === String(value))?.label ?? String(value ?? "-");
+}
+
+function rcodeLabel(value?: number): string {
+  return rcodes.find(item => item.value === String(value))?.label ?? String(value ?? "-");
+}
+
+function onPageSize(size: number) {
+  pageSize.value = size;
+  handlePageSize();
+}
+
+function appLabel(row?: DnsRow | null): string {
+  if (!row) return "-";
+  return row.app_name || (row.app_id ? String(row.app_id) : "-");
+}
+
+const { rows, loading: listLoading, page, hasMore, fetchPage, reset, next, prev, handlePageSize } =
+  useCursorPage<DnsRow>(
+    cursor =>
+      getDNS({
+        from: range.value.from,
+        to: range.value.to,
+        sender: filters.sender,
+        dev: filters.dev,
+        qname: filters.qname,
+        qtype: filters.qtype,
+        rcode: filters.rcode,
+        app_id: filters.app_id,
+        limit: pageSize.value,
+        cursor
+      }),
+    pageSize
+  );
+
+async function loadDevices() {
+  try {
+    const res = await getDevices();
+    devices.value = res?.rows ?? [];
+  } catch {
+    devices.value = [];
+  }
+}
+
+function handleSearch(payload: { from: string; to: string }) {
+  range.value = { ...payload };
+  reset();
+}
+
+function handleReset(payload: { from: string; to: string }) {
+  range.value = { ...payload };
+  filters.sender = "";
+  filters.dev = "";
+  filters.qname = "";
+  filters.qtype = "";
+  filters.rcode = "";
+  filters.app_id = "";
+  reset();
+}
+
+function openDetail(row: DnsRow) {
+  activeRow.value = row;
+  drawerVisible.value = true;
+}
+
+onMounted(async () => {
+  await loadDevices();
+  await fetchPage();
+});
+</script>
+
+<template>
+  <div class="dns-page">
+<QueryForm :loading="listLoading" @search="handleSearch" @reset="handleReset">
+        <el-form-item label="设备">
+          <el-select v-model="filters.sender" clearable placeholder="全部 sender" style="width: 210px">
+            <el-option v-for="item in senders" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="内网 IP">
+          <el-input v-model="filters.dev" clearable placeholder="dev" style="width: 150px" />
+        </el-form-item>
+        <el-form-item label="域名">
+          <el-input v-model="filters.qname" clearable placeholder="包含匹配" style="width: 220px" />
+        </el-form-item>
+        <el-form-item label="类型">
+          <el-select v-model="filters.qtype" clearable placeholder="全部" style="width: 130px">
+            <el-option v-for="item in qtypes" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="RCODE">
+          <el-select v-model="filters.rcode" clearable placeholder="全部" style="width: 150px">
+            <el-option v-for="item in rcodes" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="App ID">
+          <el-input v-model="filters.app_id" clearable placeholder="app_id" style="width: 110px" />
+        </el-form-item>
+      </QueryForm>
+
+    <el-card shadow="never" class="table-card">
+      
+      <div class="table-fill">
+        <vxe-table
+          :data="rows"
+          :loading="listLoading"
+          show-overflow
+          height="100%"
+          size="medium"
+          :row-config="{ isHover: true, isCurrent: true }"
+          empty-text="暂无 DNS 记录（检查 dns 日志是否开启）"
+        >
+          <vxe-column field="ts" title="时间" width="170">
+            <template #default="{ row }">{{ formatTimestamp(row.ts) }}</template>
+          </vxe-column>
+          <vxe-column field="dev" title="内网 IP" width="140" />
+          <vxe-column field="peer" title="DNS 服务器" width="150" />
+          <vxe-column field="qname" title="域名" min-width="240" />
+          <vxe-column field="qtype" title="类型" width="90">
+            <template #default="{ row }">{{ qtypeLabel(row.qtype) }}</template>
+          </vxe-column>
+          <vxe-column field="rcode" title="RCODE" width="130">
+            <template #default="{ row }">{{ rcodeLabel(row.rcode) }}</template>
+          </vxe-column>
+          <vxe-column field="a" title="解析结果" min-width="160" />
+          <vxe-column field="app_name" title="应用" min-width="150">
+            <template #default="{ row }">{{ appLabel(row) }}</template>
+          </vxe-column>
+          <vxe-column field="mac" title="MAC" width="150">
+            <template #default="{ row }">{{ row.mac || "-" }}</template>
+          </vxe-column>
+          <vxe-column field="sender" title="Sender" width="140" />
+          <vxe-column title="操作" width="80" fixed="right" align="center">
+            <template #default="{ row }">
+              <el-button link type="primary" @click.stop="openDetail(row)">详情</el-button>
+            </template>
+          </vxe-column>
+        </vxe-table>
+      </div>
+
+      <AppPager
+        mode="cursor"
+        :page="page"
+        :page-size="pageSize"
+        :count="rows.length"
+        :has-more="hasMore"
+        :page-sizes="[50, 100, 200]"
+        @prev="prev"
+        @next="next"
+        @size-change="onPageSize"
+      />
+    </el-card>
+
+    <el-dialog v-model="drawerVisible" title="DNS 详情" width="62vw" draggable append-to-body class="detail-dialog">
+      <el-descriptions v-if="activeRow" :column="1" border>
+        <el-descriptions-item label="时间">{{ formatTimestamp(activeRow.ts) }}</el-descriptions-item>
+        <el-descriptions-item label="内网 IP">{{ activeRow.dev || "-" }}</el-descriptions-item>
+        <el-descriptions-item label="DNS 服务器">{{ activeRow.peer || "-" }}</el-descriptions-item>
+        <el-descriptions-item label="域名">{{ activeRow.qname }}</el-descriptions-item>
+        <el-descriptions-item label="类型">{{ qtypeLabel(activeRow.qtype) }}</el-descriptions-item>
+        <el-descriptions-item label="RCODE">{{ rcodeLabel(activeRow.rcode) }}</el-descriptions-item>
+        <el-descriptions-item label="解析结果">{{ activeRow.a || "-" }}</el-descriptions-item>
+        <el-descriptions-item label="应用">{{ appLabel(activeRow) }}</el-descriptions-item>
+        <el-descriptions-item label="应用分类">{{ activeRow.app_category || "-" }}</el-descriptions-item>
+        <el-descriptions-item label="MAC">{{ activeRow.mac || "-" }}</el-descriptions-item>
+        <el-descriptions-item label="Sender">{{ activeRow.sender || "-" }}</el-descriptions-item>
+      </el-descriptions>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+.dns-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: calc(100vh - var(--app-header-height, 56px));
+  overflow: hidden;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.page-subtitle {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.table-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 12px;
+}
+
+.table-card :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+.table-fill {
+  flex: 1;
+  min-height: 0;
+}
+
+.cursor-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+}
+
+.pager-info {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.pager-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+</style>

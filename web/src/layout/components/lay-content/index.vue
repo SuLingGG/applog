@@ -59,7 +59,7 @@ const getSectionStyle = computed(() => {
       : `padding-top: 0;${
           hideTabs.value
             ? "min-height: calc(100vh - 48px);"
-            : "min-height: calc(100vh - 86px);"
+            : "min-height: calc(100vh - 56px);"
         }`
   ];
 });
@@ -165,7 +165,7 @@ const getSectionStyle = computed(() => {
 .main-content {
   margin: 0;
   /* 信息查询页：去掉卡片外的灰色留白，内容区与卡片同色并占满可用宽度 */
-  background: var(--el-bg-color);
+  background: var(--app-bg);
   min-height: 100%;
 }
 </style>
