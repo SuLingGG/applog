@@ -519,3 +519,37 @@ export const getDNSIntel = (params: {
   http.request<DomainIntelResult>("get", "/api/v1/dns/intel", {
     params: cleanParams(params)
   });
+
+export interface BehaviorRow {
+  dev: string;
+  hostname?: string;
+  mac?: string;
+  first_seen?: string;
+  last_seen?: string;
+  flows: number;
+  bytes: number;
+  peers: number;
+  domains: number;
+  short_flows: number;
+  new: boolean;
+  fanout_alert: boolean;
+}
+
+export interface BehaviorResult {
+  from: string;
+  to: string;
+  rows: BehaviorRow[];
+  new_devices: number;
+  conflict_ips: Array<{ dev: string; macs: number }>;
+  conflict_macs: Array<{ mac: string; devs: number }>;
+}
+
+export const getBehavior = (params: {
+  from: string;
+  to: string;
+  sender?: string;
+  limit?: number;
+}) =>
+  http.request<BehaviorResult>("get", "/api/v1/assets/behavior", {
+    params: cleanParams(params)
+  });

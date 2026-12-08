@@ -456,8 +456,8 @@ func (s *Store) applySnapshot(ctx context.Context, tx pgx.Tx, r *model.Record, d
 func upsertDeviceAsset(ctx context.Context, tx pgx.Tx, sender string, k snapKey, ts time.Time) error {
 	_, err := tx.Exec(ctx, `INSERT INTO device_assets
 		(sender, dev, hostname, mac, bridge, vendor, vlan, ipver, inblacklist,
-		 online_ms, live, conns, in_bytes, out_bytes, in_bps, out_bps, last_ts, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,now())
+		 online_ms, live, conns, in_bytes, out_bytes, in_bps, out_bps, first_seen, last_ts, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17,now())
 		ON CONFLICT (sender, dev) DO UPDATE SET
 			hostname=COALESCE(NULLIF(EXCLUDED.hostname,''), device_assets.hostname),
 			mac=COALESCE(NULLIF(EXCLUDED.mac,''), device_assets.mac),
@@ -473,6 +473,7 @@ func upsertDeviceAsset(ctx context.Context, tx pgx.Tx, sender string, k snapKey,
 			out_bytes=COALESCE(EXCLUDED.out_bytes, device_assets.out_bytes),
 			in_bps=COALESCE(EXCLUDED.in_bps, device_assets.in_bps),
 			out_bps=COALESCE(EXCLUDED.out_bps, device_assets.out_bps),
+			first_seen=LEAST(device_assets.first_seen, EXCLUDED.first_seen),
 			last_ts=EXCLUDED.last_ts, updated_at=now()
 		WHERE EXCLUDED.last_ts >= device_assets.last_ts`,
 		sender, k.dev, k.hostname, k.mac, k.bridge, k.vendor, k.vlan, k.ipver, k.inBlacklist,
