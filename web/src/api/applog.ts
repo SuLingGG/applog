@@ -600,3 +600,40 @@ export const getAnomalies = (params: { from: string; to: string; sender?: string
   http.request<{ from: string; to: string; items: AnomalyItem[] }>("get", "/api/v1/anomalies", {
     params: cleanParams(params)
   });
+
+export interface SavedView {
+  id: number;
+  username: string;
+  name: string;
+  path: string;
+  params: string;
+  created_at: string;
+}
+
+export const getSavedViews = () =>
+  http.request<{ rows: SavedView[] }>("get", "/api/v1/views");
+export const createSavedView = (name: string, path: string, params: Record<string, unknown>) =>
+  http.request<SavedView>("post", "/api/v1/views", { data: { name, path, params } });
+export const deleteSavedView = (id: number) =>
+  http.request<{ ok: boolean }>("delete", `/api/v1/views/${id}`);
+
+export interface ReportSchedule {
+  id: number;
+  name: string;
+  kind: string;
+  interval_hours: number;
+  webhook?: string;
+  enabled: boolean;
+  last_run_at?: string;
+  last_status?: string;
+  last_report?: string;
+  created_by: string;
+  created_at: string;
+}
+
+export const getReports = () =>
+  http.request<{ rows: ReportSchedule[] }>("get", "/api/v1/reports");
+export const createReport = (name: string, interval_hours: number, webhook: string) =>
+  http.request<ReportSchedule>("post", "/api/v1/reports", { data: { name, interval_hours, webhook } });
+export const deleteReport = (id: number) =>
+  http.request<{ ok: boolean }>("delete", `/api/v1/reports/${id}`);

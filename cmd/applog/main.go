@@ -78,7 +78,9 @@ func main() {
 
 	mux := http.NewServeMux()
 	ingest.New(st, cfg.IngestToken, cfg.MaxBodyBytes).Register(mux)
-	api.New(cfg, st).Register(mux)
+	apiSrv := api.New(cfg, st)
+	apiSrv.Register(mux)
+	go apiSrv.StartReportScheduler(ctx)
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		code := http.StatusOK
