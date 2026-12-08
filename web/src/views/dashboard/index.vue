@@ -11,6 +11,7 @@ import {
   type OverviewResult,
   type TopRow
 } from "@/api/applog";
+import { useChartTheme } from "@/utils/chartTheme";
 import {
   formatAxisTime,
   formatBytes,
@@ -29,6 +30,15 @@ const sender = ref("");
 const preset = ref<TimePreset>("24h");
 const range = ref(presetRange("24h"));
 const data = ref<OverviewResult | null>(null);
+const {
+  palette: chartPalette,
+  text: chartText,
+  splitLine: chartSplit,
+  surface: chartSurface,
+  onColor: chartOnColor,
+  tooltip: chartTooltip,
+  legend: chartLegend
+} = useChartTheme();
 
 const senders = computed(() =>
   (devices.value || []).map(item => ({
@@ -134,10 +144,7 @@ const heatmapOption = computed<EChartsCoreOption>(() => {
   });
   return {
     tooltip: {
-      backgroundColor: "#fff",
-      borderColor: "#e8e8e8",
-      textStyle: { color: "#1f1f1f", fontSize: 12 },
-      extraCssText: "box-shadow: 0 6px 16px rgba(0,0,0,.08); border-radius: 8px;",
+      ...chartTooltip.value,
       formatter: (p: any) =>
         `${days[p.value[1]]} ${String(p.value[0]).padStart(2, "0")}:00<br/>${formatBytes(p.value[2])}`
     },
@@ -146,13 +153,13 @@ const heatmapOption = computed<EChartsCoreOption>(() => {
       type: "category",
       data: Array.from({ length: 24 }, (_, i) => `${i}`),
       splitArea: { show: true },
-      axisLabel: { color: "#8c8c8c", fontSize: 10, formatter: (v: string) => `${v}:00` }
+      axisLabel: { color: chartText.value, fontSize: 10, formatter: (v: string) => `${v}:00` }
     },
     yAxis: {
       type: "category",
       data: days,
       splitArea: { show: true },
-      axisLabel: { color: "#8c8c8c", fontSize: 10 }
+      axisLabel: { color: chartText.value, fontSize: 10 }
     },
     visualMap: {
       min: 0,
@@ -163,8 +170,8 @@ const heatmapOption = computed<EChartsCoreOption>(() => {
       bottom: 0,
       itemWidth: 10,
       itemHeight: 70,
-      textStyle: { fontSize: 10, color: "#8c8c8c" },
-      inRange: { color: ["#eef4ff", "#bcd4ff", "#6fa1ff", "#1677ff", "#0b3d91"] }
+      textStyle: { fontSize: 10, color: chartText.value },
+      inRange: { color: [chartSurface.value, chartPalette.value[0]] }
     },
     series: [
       {
@@ -172,7 +179,7 @@ const heatmapOption = computed<EChartsCoreOption>(() => {
         type: "heatmap",
         data,
         label: { show: false },
-        itemStyle: { borderColor: "#fff", borderWidth: 2, borderRadius: 2 },
+        itemStyle: { borderColor: chartSurface.value, borderWidth: 2, borderRadius: 2 },
         emphasis: { itemStyle: { shadowBlur: 6, shadowColor: "rgba(0,0,0,.2)" } }
       }
     ]
@@ -182,13 +189,10 @@ const heatmapOption = computed<EChartsCoreOption>(() => {
 const trendOption = computed<EChartsCoreOption>(() => {
   const rows = trend.value;
   return {
-    color: ["#409eff", "#67c23a", "#e6a23c"],
+    color: [chartPalette.value[0], chartPalette.value[1], chartPalette.value[6]],
     tooltip: {
       trigger: "axis",
-      backgroundColor: "#fff",
-      borderColor: "#e8e8e8",
-      textStyle: { color: "#1f1f1f", fontSize: 12 },
-      extraCssText: "box-shadow: 0 6px 16px rgba(0,0,0,.08); border-radius: 8px;",
+      ...chartTooltip.value,
       axisPointer: { type: "cross" },
       formatter: (params: any) => {
         const list = Array.isArray(params) ? params : [params];
@@ -211,7 +215,7 @@ const trendOption = computed<EChartsCoreOption>(() => {
       itemWidth: 8,
       itemHeight: 8,
       itemGap: 16,
-      textStyle: { fontSize: 12, color: "#737373" }
+      textStyle: { fontSize: 12, color: chartText.value }
     },
     grid: { left: 56, right: 56, top: 36, bottom: 56 },
     xAxis: {
@@ -221,7 +225,7 @@ const trendOption = computed<EChartsCoreOption>(() => {
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
-        color: "#8c8c8c",
+        color: chartText.value,
         fontSize: 11,
         formatter: (value: string) => formatAxisTime(value)
       }
@@ -231,9 +235,9 @@ const trendOption = computed<EChartsCoreOption>(() => {
         type: "value",
         axisLine: { show: false },
         axisTick: { show: false },
-        splitLine: { lineStyle: { color: "#f0f0f0", type: "dashed" } },
+        splitLine: { lineStyle: { color: chartSplit.value, type: "dashed" } },
         axisLabel: {
-          color: "#8c8c8c",
+          color: chartText.value,
           fontSize: 11,
           formatter: (value: number) => formatBytes(value)
         }
@@ -244,7 +248,7 @@ const trendOption = computed<EChartsCoreOption>(() => {
         axisTick: { show: false },
         splitLine: { show: false },
         axisLabel: {
-          color: "#8c8c8c",
+          color: chartText.value,
           fontSize: 11,
           formatter: (value: number) => formatNumber(value)
         }
@@ -295,12 +299,9 @@ const protocolOption = computed<EChartsCoreOption>(() => {
   );
   const total = rows.reduce((sum, item) => sum + Number(item.bytes_total ?? 0), 0);
   return {
-    color: ["#1677ff", "#5ad8a6", "#f6bd16", "#6f5ef9", "#6dc8ec", "#945fb9", "#ff9845", "#5d7092"],
+    color: chartPalette.value,
     tooltip: {
-      backgroundColor: "#fff",
-      borderColor: "#e8e8e8",
-      textStyle: { color: "#1f1f1f", fontSize: 12 },
-      extraCssText: "box-shadow: 0 6px 16px rgba(0,0,0,.08); border-radius: 8px;",
+      ...chartTooltip.value,
       formatter: (params: any) => {
         const pct = total ? ((Number(params.value) / total) * 100).toFixed(1) : "0";
         return `${params.marker}${params.name}<br/>${formatBytes(params.value)}（${pct}%）`;
@@ -324,15 +325,15 @@ const protocolOption = computed<EChartsCoreOption>(() => {
             return `${params.name}\n${pct}%`;
           },
           fontSize: 12,
-          color: "#fff",
+          color: chartOnColor.value,
           textShadowBlur: 2,
           textShadowColor: "rgba(0,0,0,.25)"
         },
         upperLabel: { show: false },
-        itemStyle: { borderColor: "#fff", borderWidth: 3, gapWidth: 3, borderRadius: 6 },
+        itemStyle: { borderColor: chartSurface.value, borderWidth: 3, gapWidth: 3, borderRadius: 6 },
         levels: [
-          { itemStyle: { borderColor: "#fff", borderWidth: 0, gapWidth: 3 } },
-          { colorSaturation: [0.35, 0.65], itemStyle: { borderColor: "#fff", borderWidth: 2, gapWidth: 2 } }
+          { itemStyle: { borderColor: chartSurface.value, borderWidth: 0, gapWidth: 3 } },
+          { colorSaturation: [0.35, 0.65], itemStyle: { borderColor: chartSurface.value, borderWidth: 2, gapWidth: 2 } }
         ],
         data: rows.map(item => ({
           name: item.label || item.key,

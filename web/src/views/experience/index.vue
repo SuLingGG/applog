@@ -10,6 +10,7 @@ import {
   type ExperienceResult
 } from "@/api/applog";
 import { formatBytes, formatNumber, presetRange } from "@/utils/time";
+import { useChartTheme } from "@/utils/chartTheme";
 
 defineOptions({ name: "Experience" });
 
@@ -23,22 +24,20 @@ const senders = computed(() =>
   devices.value.map(item => ({ label: item.sender || "未知 sender", value: item.sender }))
 );
 const rows = computed(() => data.value?.rows ?? []);
+const { palette: chartPalette, text: chartText, splitLine: chartSplit, tooltip: chartTooltip } =
+  useChartTheme();
 
 const scatterOption = computed<EChartsCoreOption>(() => {
-  const palette = ["#1677ff", "#5ad8a6", "#f6bd16", "#6f5ef9", "#ff9845", "#945fb9", "#5d7092", "#6dc8ec"];
   const points = rows.value
     .filter(row => row.rtt_p95_us > 0 && row.flows > 0)
     .map((row, i) => ({
       name: row.label,
       value: [row.rtt_p95_us / 1000, row.retrans_rate * 100, row.flows],
-      itemStyle: { color: palette[i % palette.length] }
+      itemStyle: { color: chartPalette.value[i % chartPalette.value.length] }
     }));
   return {
     tooltip: {
-      backgroundColor: "#fff",
-      borderColor: "#e8e8e8",
-      textStyle: { color: "#1f1f1f", fontSize: 12 },
-      extraCssText: "box-shadow: 0 6px 16px rgba(0,0,0,.08); border-radius: 8px;",
+      ...chartTooltip.value,
       formatter: (p: any) =>
         `${p.marker}${p.name}<br/>RTT p95: ${formatNumber(p.value[0])} ms<br/>重传率: ${p.value[1].toFixed(2)}%<br/>流数: ${formatNumber(p.value[2])}`
     },
@@ -46,16 +45,16 @@ const scatterOption = computed<EChartsCoreOption>(() => {
     xAxis: {
       type: "value",
       name: "RTT p95 / ms",
-      nameTextStyle: { color: "#8c8c8c", fontSize: 11 },
-      axisLabel: { color: "#8c8c8c", fontSize: 10 },
-      splitLine: { lineStyle: { color: "#f0f0f0", type: "dashed" } }
+      nameTextStyle: { color: chartText.value, fontSize: 11 },
+      axisLabel: { color: chartText.value, fontSize: 10 },
+      splitLine: { lineStyle: { color: chartSplit.value, type: "dashed" } }
     },
     yAxis: {
       type: "value",
       name: "重传率 / %",
-      nameTextStyle: { color: "#8c8c8c", fontSize: 11 },
-      axisLabel: { color: "#8c8c8c", fontSize: 10 },
-      splitLine: { lineStyle: { color: "#f0f0f0", type: "dashed" } }
+      nameTextStyle: { color: chartText.value, fontSize: 11 },
+      axisLabel: { color: chartText.value, fontSize: 10 },
+      splitLine: { lineStyle: { color: chartSplit.value, type: "dashed" } }
     },
     series: [
       {
