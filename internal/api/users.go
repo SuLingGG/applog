@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -56,6 +57,7 @@ func (s *Server) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, userErrStatus(err), err.Error())
 		return
 	}
+	s.audit(r, "user_create", u.Username, "ok", "role="+u.Role)
 	writeJSON(w, http.StatusCreated, u)
 }
 
@@ -79,6 +81,14 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, userErrStatus(err), err.Error())
 		return
 	}
+	detail := "role=" + u.Role
+	if req.Disabled != nil {
+		detail += fmt.Sprintf(",disabled=%t", *req.Disabled)
+	}
+	if req.Password != "" {
+		detail += ",password=reset"
+	}
+	s.audit(r, "user_update", u.Username, "ok", detail)
 	writeJSON(w, http.StatusOK, u)
 }
 

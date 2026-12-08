@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/suling/applog/internal/config"
@@ -17,9 +18,10 @@ import (
 
 // Server 是所有管理 API 的依赖集合。
 type Server struct {
-	cfg       config.Config
-	st        *store.Store
-	startedAt time.Time
+	cfg           config.Config
+	st            *store.Store
+	startedAt     time.Time
+	maintenanceMu sync.Mutex
 }
 
 // New 构造 API。
@@ -56,6 +58,9 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/export/dns", s.requireAuth(s.handleExportDNS))
 	mux.HandleFunc("GET /api/v1/admin/status", s.requireAuth(s.requireRole("admin", s.handleAdminStatus)))
 	mux.HandleFunc("GET /api/v1/admin/jobs", s.requireAuth(s.requireRole("admin", s.handleAdminJobs)))
+	mux.HandleFunc("GET /api/v1/admin/storage", s.requireAuth(s.requireRole("admin", s.handleAdminStorage)))
+	mux.HandleFunc("POST /api/v1/admin/maintenance", s.requireAuth(s.requireRole("admin", s.handleAdminMaintenance)))
+	mux.HandleFunc("GET /api/v1/admin/audit", s.requireAuth(s.requireRole("admin", s.handleAdminAudit)))
 	mux.HandleFunc("GET /api/v1/users", s.requireAuth(s.requireRole("admin", s.handleListUsers)))
 	mux.HandleFunc("POST /api/v1/users", s.requireAuth(s.requireRole("admin", s.handleCreateUser)))
 	mux.HandleFunc("PATCH /api/v1/users/{username}", s.requireAuth(s.requireRole("admin", s.handleUpdateUser)))
@@ -103,6 +108,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	u, err := s.st.Authenticate(r.Context(), req.Username, req.Password)
 	if err != nil {
 		// 账号不存在与密码错误返回同一句，避免枚举用户。
+		s.auditAs(req.Username, clientIP(r), "login", "auth", "deny", "用户名或密码错误")
 		writeErr(w, http.StatusUnauthorized, "用户名或密码错误")
 		return
 	}
@@ -111,6 +117,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "签发 token 失败")
 		return
 	}
+	s.auditAs(u.Username, clientIP(r), "login", "auth", "ok", "")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"token":      token,
 		"expires_at": exp,
