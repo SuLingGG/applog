@@ -20,7 +20,7 @@
 
 ## 总览
 
-### GET /api/v1/overview?from=&to=&sender=
+### GET /api/v1/overview?from=&to=&sender=&dev=
 
 ```json
 {
@@ -59,6 +59,7 @@
 | `dim` | `app` `domain` `peer` `dev` `port` |
 | `metric` | `bytes`(默认) `bytes_in` `bytes_out` `pkts` `flows` `conns` `rate` |
 | `from` `to` `sender` | 同上 |
+| `dev` | 内网 IP 精确过滤（设备详情页用） |
 | `search` | 名称/IP 模糊过滤 |
 | `page` | 1 起，默认 1 |
 | `limit` | 默认 20，最大 200 |
@@ -114,7 +115,8 @@ keyset 分页：`next_cursor` 是不透明字符串，原样回传即可。
 
 `GET /api/v1/quality?from&to` → `{"batches":0,"records":0,"accepted":0,
 "duplicates":0,"rejected":0,"expired":0,"last_batch_at":null,
-"devices":[{"sender":"...","last_seen":"...","lag_seconds":0}]}`
+"devices":[{"sender":"...","last_seen":"...","lag_seconds":0,"rulepack":"...","sampling":{}}],
+"recent_errors":[{"id":1,"received_at":"...","sender":"...","type":"flow","seq":1,"reason":"..."}]}`
 
 ## ingest
 

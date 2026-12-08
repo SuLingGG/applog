@@ -105,7 +105,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	out, err := s.st.Overview(r.Context(), from, to, qstr(r, "sender"))
+	out, err := s.st.Overview(r.Context(), from, to, qstr(r, "sender"), qstr(r, "dev"))
 	if err != nil {
 		log.Printf("总览查询失败: %v", err)
 		writeErr(w, http.StatusInternalServerError, "查询失败")
@@ -132,7 +132,7 @@ func (s *Server) handleTop(w http.ResponseWriter, r *http.Request) {
 	limit := qint(r, "limit", 20)
 	out, err := s.st.Top(r.Context(), store.TopQuery{
 		Dim: dim, Metric: metric, From: from, To: to,
-		Sender: qstr(r, "sender"), Search: qstr(r, "search"),
+		Sender: qstr(r, "sender"), Dev: qstr(r, "dev"), Search: qstr(r, "search"),
 		Page: page, Limit: limit,
 	})
 	if err != nil {
@@ -386,6 +386,12 @@ func SPAHandler(root string) http.Handler {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			}
 			fs.ServeHTTP(w, r)
+			return
+		}
+		// 静态资源缺失必须 404，不能回退 index.html：
+		// 动态 import 拿到 HTML 会报 “Failed to fetch dynamically imported module”。
+		if strings.HasPrefix(r.URL.Path, "/static/") || strings.HasPrefix(r.URL.Path, "/assets/") {
+			http.NotFound(w, r)
 			return
 		}
 		http.ServeFile(w, r, root+"/index.html")

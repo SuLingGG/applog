@@ -140,7 +140,7 @@ func TestIntegrationIngestIdempotentAndQuery(t *testing.T) {
 	// 3) 总览查询。
 	from := time.Date(2026, 12, 7, 21, 0, 0, 0, time.UTC)
 	to := time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC)
-	ov, err := st.Overview(ctx, from, to, "")
+	ov, err := st.Overview(ctx, from, to, "", "")
 	if err != nil {
 		t.Fatalf("overview: %v", err)
 	}
@@ -178,6 +178,20 @@ func TestIntegrationIngestIdempotentAndQuery(t *testing.T) {
 	search, err := st.Top(ctx, TopQuery{Dim: "app", Search: "快手", From: from, To: to, Page: 1, Limit: 20})
 	if err != nil || search.Total != 1 {
 		t.Fatalf("搜索=%+v err=%v", search, err)
+	}
+
+	// 4.1) 内网设备维度：dev 过滤进入 Top 与总览。
+	devTop, err := st.Top(ctx, TopQuery{Dim: "app", Metric: "bytes", From: from, To: to,
+		Dev: "192.168.1.101", Page: 1, Limit: 20})
+	if err != nil || devTop.Total != 1 || devTop.Rows[0].Key != "537" {
+		t.Fatalf("dev 过滤 Top=%+v err=%v", devTop, err)
+	}
+	ovDev, err := st.Overview(ctx, from, to, "", "192.168.1.101")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ovDev.KPI.BytesIn != 8192 || ovDev.KPI.BytesOut != 4096 || ovDev.KPI.Sessions != 1 {
+		t.Fatalf("dev 过滤 KPI=%+v", ovDev.KPI)
 	}
 
 	// 5) 会话 keyset 分页。
@@ -244,5 +258,25 @@ func TestIntegrationRateFromCounters(t *testing.T) {
 	// 60 秒内 +8192 字节 => 8192*8/60 = 1092 bps。
 	if rateIn != 1092 || rateOut != 546 {
 		t.Fatalf("rate_in=%d rate_out=%d，期望 1092/546", rateIn, rateOut)
+	}
+}
+
+func TestIntegrationQualityRecentErrors(t *testing.T) {
+	st := testStore(t)
+	defer st.Close()
+	ctx := context.Background()
+	_, err := st.Ingest(ctx, nil, []model.Reject{{
+		Reason: "测试死信", Sender: "s", Type: "flow", Seq: 9,
+	}}, BatchMeta{ReceivedAt: fixtureReceived})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := st.Quality(ctx, fixtureReceived.Add(-time.Hour), fixtureReceived.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(q.RecentErrors) != 1 || q.RecentErrors[0].Reason != "测试死信" ||
+		q.RecentErrors[0].Seq == nil || *q.RecentErrors[0].Seq != 9 {
+		t.Fatalf("recent_errors=%+v", q.RecentErrors)
 	}
 }
