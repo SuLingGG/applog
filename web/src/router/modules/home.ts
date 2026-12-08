@@ -40,12 +40,30 @@ export default {
       }
     },
     {
+      path: "/domain-intel",
+      name: "DomainIntel",
+      component: () => import("@/views/domainIntel/index.vue"),
+      meta: {
+        title: "域名情报",
+        icon: "ep/aim"
+      }
+    },
+    {
       path: "/dns",
       name: "DNS",
       component: () => import("@/views/dns/index.vue"),
       meta: {
         title: "DNS 查询",
         icon: "ep/search"
+      }
+    },
+    {
+      path: "/experience",
+      name: "Experience",
+      component: () => import("@/views/experience/index.vue"),
+      meta: {
+        title: "网络体验",
+        icon: "ep/trend-charts"
       }
     },
     {
