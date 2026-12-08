@@ -37,4 +37,21 @@ func TestIntegrationSavedViewsAndReports(t *testing.T) {
 	if err != nil || len(due) != 0 {
 		t.Fatalf("完成后的报表不应再到期: %v %v", due, err)
 	}
+	if _, err := st.CreateReport(ctx, "viewer", "viewer 报表", "summary", "{}", 24, ""); err != nil {
+		t.Fatal(err)
+	}
+	mine, err := st.ListReports(ctx, "admin", false)
+	if err != nil || len(mine) != 1 || mine[0].CreatedBy != "admin" {
+		t.Fatalf("普通用户报表列表应只看自己: %+v %v", mine, err)
+	}
+	all, err := st.ListReports(ctx, "", true)
+	if err != nil || len(all) != 2 {
+		t.Fatalf("管理员报表列表应看全部: %+v %v", all, err)
+	}
+	if err := st.DeleteReport(ctx, r.ID, "viewer", false); err != ErrReportNotFound {
+		t.Fatalf("不能删除他人报表，得到 %v", err)
+	}
+	if err := st.DeleteReport(ctx, r.ID, "", true); err != nil {
+		t.Fatal(err)
+	}
 }

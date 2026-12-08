@@ -165,6 +165,17 @@ export default {
         title: "数据质量",
         icon: "ep/data-line"
       }
+    },
+    {
+      path: "/admin",
+      name: "Admin",
+      component: () => import("@/views/admin/index.vue"),
+      meta: {
+        title: "系统管理",
+        icon: "ep/setting",
+        roles: ["admin"],
+        showLink: false
+      }
     }
   ]
 } satisfies RouteConfigsTable;

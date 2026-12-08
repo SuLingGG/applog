@@ -9,6 +9,7 @@ import LaySidebarBreadCrumb from "../lay-sidebar/components/SidebarBreadCrumb.vu
 import LaySidebarTopCollapse from "../lay-sidebar/components/SidebarTopCollapse.vue";
 
 import LogoutCircleRLine from "~icons/ri/logout-circle-r-line";
+import Setting from "~icons/ri/settings-3-line";
 
 const {
   layout,
@@ -17,6 +18,8 @@ const {
   pureApp,
   username,
   userAvatar,
+  isAdmin,
+  goAdmin,
   avatarsStyle,
   toggleSideBar
 } = useNav();
@@ -55,7 +58,14 @@ const {
         </span>
         <template #dropdown>
           <el-dropdown-menu class="logout">
-            <el-dropdown-item @click="logout">
+            <el-dropdown-item v-if="isAdmin" @click="goAdmin">
+              <IconifyIconOffline
+                :icon="Setting"
+                style="margin: 5px"
+              />
+              系统管理
+            </el-dropdown-item>
+            <el-dropdown-item divided @click="logout">
               <IconifyIconOffline
                 :icon="LogoutCircleRLine"
                 style="margin: 5px"

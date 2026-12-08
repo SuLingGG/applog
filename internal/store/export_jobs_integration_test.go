@@ -26,8 +26,19 @@ func TestIntegrationExportJobs(t *testing.T) {
 	if err != nil || got.Status != "done" || got.Filename != "top.csv" {
 		t.Fatalf("任务完成态异常: %+v %v", got, err)
 	}
-	rows, err := st.ListExportJobs(ctx, 10)
+	rows, err := st.ListExportJobs(ctx, "admin", true, 10)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("任务列表异常: %v %v", rows, err)
+	}
+	if _, err := st.CreateExportJob(ctx, "viewer", "dns", `{}`); err != nil {
+		t.Fatal(err)
+	}
+	mine, err := st.ListExportJobs(ctx, "admin", false, 10)
+	if err != nil || len(mine) != 1 || mine[0].CreatedBy != "admin" {
+		t.Fatalf("普通用户应只看自己的导出任务: %+v %v", mine, err)
+	}
+	all, err := st.ListExportJobs(ctx, "", true, 10)
+	if err != nil || len(all) != 2 {
+		t.Fatalf("管理员应看全部导出任务: %+v %v", all, err)
 	}
 }

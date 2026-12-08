@@ -24,6 +24,7 @@ var (
 	ErrInvalidRole     = errors.New("角色只能是 admin 或 viewer")
 	ErrUserDisabled    = errors.New("用户已禁用")
 	ErrInvalidPassword = errors.New("密码错误")
+	ErrLastAdmin       = errors.New("不能禁用或降级最后一个管理员")
 )
 
 // HashPassword 供创建/改密使用。
@@ -144,6 +145,28 @@ func (s *Store) UpdateUser(ctx context.Context, username, role string, disabled 
 		return User{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// 用户管理频率低；表级锁让“最后一个管理员”检查与更新在同一临界区，
+	// 避免两个管理员并发互相降级后同时通过检查。
+	if _, err := tx.Exec(ctx, `LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		return User{}, err
+	}
+
+	var activeAdmin bool
+	if err := tx.QueryRow(ctx, `SELECT role='admin' AND NOT disabled FROM users WHERE username=$1`,
+		username).Scan(&activeAdmin); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return User{}, err
+	}
+	if activeAdmin && ((role != "" && role != "admin") || (disabled != nil && *disabled)) {
+		var others int64
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM users
+			WHERE role='admin' AND NOT disabled AND username<>$1`, username).Scan(&others); err != nil {
+			return User{}, err
+		}
+		if others == 0 {
+			return User{}, ErrLastAdmin
+		}
+	}
+
 	if password != "" {
 		hash, err := HashPassword(password)
 		if err != nil {

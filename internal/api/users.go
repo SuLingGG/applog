@@ -70,6 +70,10 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON")
 		return
 	}
+	if username == claimsFrom(r).Sub && req.Disabled != nil && *req.Disabled {
+		writeErr(w, http.StatusBadRequest, "不能禁用当前登录账号")
+		return
+	}
 	u, err := s.st.UpdateUser(r.Context(), username, req.Role, req.Disabled, req.Password)
 	if err != nil {
 		writeErr(w, userErrStatus(err), err.Error())
@@ -105,6 +109,8 @@ func userErrStatus(err error) int {
 		return http.StatusBadRequest
 	case errors.Is(err, store.ErrUserDisabled):
 		return http.StatusForbidden
+	case errors.Is(err, store.ErrLastAdmin):
+		return http.StatusConflict
 	default:
 		return http.StatusBadRequest
 	}

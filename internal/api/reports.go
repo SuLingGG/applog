@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -15,7 +16,8 @@ import (
 )
 
 func (s *Server) handleListReports(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.st.ListReports(r.Context())
+	c := claimsFrom(r)
+	rows, err := s.st.ListReports(r.Context(), c.Sub, c.Role == "admin")
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "查询报表任务失败")
 		return
@@ -55,8 +57,13 @@ func (s *Server) handleCreateReport(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteReport(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err := s.st.DeleteReport(r.Context(), id); err != nil {
-		writeErr(w, http.StatusInternalServerError, "删除报表任务失败")
+	c := claimsFrom(r)
+	if err := s.st.DeleteReport(r.Context(), id, c.Sub, c.Role == "admin"); err != nil {
+		status := http.StatusInternalServerError
+		if errors.Is(err, store.ErrReportNotFound) {
+			status = http.StatusNotFound
+		}
+		writeErr(w, status, "删除报表任务失败")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})

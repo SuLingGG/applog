@@ -2,8 +2,11 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 )
+
+var ErrReportNotFound = errors.New("报表任务不存在")
 
 type ReportSchedule struct {
 	ID            int64      `json:"id"`
@@ -31,10 +34,17 @@ func (s *Store) CreateReport(ctx context.Context, user, name, kind, params strin
 	return r, err
 }
 
-func (s *Store) ListReports(ctx context.Context) ([]ReportSchedule, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id,name,kind,params,interval_hours,webhook,enabled,
+func (s *Store) ListReports(ctx context.Context, user string, all bool) ([]ReportSchedule, error) {
+	sql := `SELECT id,name,kind,params,interval_hours,webhook,enabled,
 		last_run_at,COALESCE(last_status,''),COALESCE(last_report,''),created_by,created_at
-		FROM report_schedules ORDER BY id DESC`)
+		FROM report_schedules`
+	args := []any{}
+	if !all {
+		sql += ` WHERE created_by=$1`
+		args = append(args, user)
+	}
+	sql += ` ORDER BY id DESC`
+	rows, err := s.pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -51,9 +61,21 @@ func (s *Store) ListReports(ctx context.Context) ([]ReportSchedule, error) {
 	return out, rows.Err()
 }
 
-func (s *Store) DeleteReport(ctx context.Context, id int64) error {
-	_, err := s.pool.Exec(ctx, `DELETE FROM report_schedules WHERE id=$1`, id)
-	return err
+func (s *Store) DeleteReport(ctx context.Context, id int64, user string, all bool) error {
+	sql := `DELETE FROM report_schedules WHERE id=$1`
+	args := []any{id}
+	if !all {
+		sql += ` AND created_by=$2`
+		args = append(args, user)
+	}
+	ct, err := s.pool.Exec(ctx, sql, args...)
+	if err != nil {
+		return err
+	}
+	if ct.RowsAffected() == 0 {
+		return ErrReportNotFound
+	}
+	return nil
 }
 
 func (s *Store) DueReports(ctx context.Context, now time.Time) ([]ReportSchedule, error) {

@@ -17,13 +17,14 @@ import (
 
 // Server 是所有管理 API 的依赖集合。
 type Server struct {
-	cfg config.Config
-	st  *store.Store
+	cfg       config.Config
+	st        *store.Store
+	startedAt time.Time
 }
 
 // New 构造 API。
 func New(cfg config.Config, st *store.Store) *Server {
-	return &Server{cfg: cfg, st: st}
+	return &Server{cfg: cfg, st: st, startedAt: time.Now().UTC()}
 }
 
 // Register 把路由注册到 mux。ingest 由 main 单独注册。
@@ -47,12 +48,14 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/views", s.requireAuth(s.handleCreateSavedView))
 	mux.HandleFunc("DELETE /api/v1/views/{id}", s.requireAuth(s.handleDeleteSavedView))
 	mux.HandleFunc("GET /api/v1/reports", s.requireAuth(s.handleListReports))
-	mux.HandleFunc("POST /api/v1/reports", s.requireAuth(s.handleCreateReport))
-	mux.HandleFunc("DELETE /api/v1/reports/{id}", s.requireAuth(s.handleDeleteReport))
+	mux.HandleFunc("POST /api/v1/reports", s.requireAuth(s.requireRole("admin", s.handleCreateReport)))
+	mux.HandleFunc("DELETE /api/v1/reports/{id}", s.requireAuth(s.requireRole("admin", s.handleDeleteReport)))
 	mux.HandleFunc("GET /api/v1/experience", s.requireAuth(s.handleExperience))
 	mux.HandleFunc("GET /api/v1/export/top", s.requireAuth(s.handleExportTop))
 	mux.HandleFunc("GET /api/v1/export/sessions", s.requireAuth(s.handleExportSessions))
 	mux.HandleFunc("GET /api/v1/export/dns", s.requireAuth(s.handleExportDNS))
+	mux.HandleFunc("GET /api/v1/admin/status", s.requireAuth(s.requireRole("admin", s.handleAdminStatus)))
+	mux.HandleFunc("GET /api/v1/admin/jobs", s.requireAuth(s.requireRole("admin", s.handleAdminJobs)))
 	mux.HandleFunc("GET /api/v1/users", s.requireAuth(s.requireRole("admin", s.handleListUsers)))
 	mux.HandleFunc("POST /api/v1/users", s.requireAuth(s.requireRole("admin", s.handleCreateUser)))
 	mux.HandleFunc("PATCH /api/v1/users/{username}", s.requireAuth(s.requireRole("admin", s.handleUpdateUser)))
