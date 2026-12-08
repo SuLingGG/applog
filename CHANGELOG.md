@@ -46,6 +46,12 @@
 
 - 增加 30 天/百万级 flow 压测脚本与性能基线：Top 30d p95 2ms、会话 7d p95 1ms、总览 30d p95 9ms；查询计划走分区索引，无全表扫。
 
+### 新增
+
+- 新增设备资产页 `/assets`：消费 ip 快照的 hostname/MAC/网桥/VLAN/在线时长/当前速率/黑名单。
+- Top 增加应用分类与平均上下行速率；协议分布改为 treemap（面积=流量占比）。
+- 新增 `docs/PANALOG-GAP.md`，逐项记录与 Panalog 的对齐/不可对齐边界。
+
 ### 测试
 
 - 真实 appdpi（`c0596ca`）pcap 回放经 nginx 明文反代接入 applog：flow/dns/meta 入库；
