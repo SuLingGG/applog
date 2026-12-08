@@ -12,6 +12,7 @@ import LaySidebarItem from "../lay-sidebar/components/SidebarItem.vue";
 import LaySidebarFullScreen from "../lay-sidebar/components/SidebarFullScreen.vue";
 
 import LogoutCircleRLine from "~icons/ri/logout-circle-r-line";
+import Setting from "~icons/ri/settings-3-line";
 
 const menuRef = ref();
 const showLogo = ref(
@@ -27,6 +28,8 @@ const {
   getLogo,
   username,
   userAvatar,
+  isAdmin,
+  goAdmin,
   backTopMenu,
   avatarsStyle
 } = useNav();
@@ -86,7 +89,14 @@ onMounted(() => {
         </span>
         <template #dropdown>
           <el-dropdown-menu class="logout">
-            <el-dropdown-item @click="logout">
+            <el-dropdown-item v-if="isAdmin" @click="goAdmin">
+              <IconifyIconOffline
+                :icon="Setting"
+                style="margin: 5px"
+              />
+              系统管理
+            </el-dropdown-item>
+            <el-dropdown-item divided @click="logout">
               <IconifyIconOffline
                 :icon="LogoutCircleRLine"
                 style="margin: 5px"

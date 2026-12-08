@@ -191,6 +191,8 @@ GET  /api/v1/traffic            策略命中事件
 GET  /api/v1/devices            设备、能力、采样率
 GET  /api/v1/assets             ip 快照设备资产（主机名/MAC/网桥/在线）
 GET  /api/v1/quality            接入质量（batch/丢弃/延迟）
+GET  /api/v1/admin/status       后台概览（admin）
+GET  /api/v1/admin/jobs         全部报表/导出任务（admin）
 GET  /metrics                   Prometheus 文本指标
 GET  /healthz                   PG 健康检查
 ```

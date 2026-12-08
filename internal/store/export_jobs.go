@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -47,13 +48,21 @@ func (s *Store) FinishExportJob(ctx context.Context, id int64, filename, filePat
 	return err
 }
 
-func (s *Store) ListExportJobs(ctx context.Context, limit int) ([]ExportJob, error) {
+func (s *Store) ListExportJobs(ctx context.Context, user string, all bool, limit int) ([]ExportJob, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	rows, err := s.pool.Query(ctx, `SELECT id, created_at, created_by, kind, params, status,
+	sql := `SELECT id, created_at, created_by, kind, params, status,
 		COALESCE(filename,''), COALESCE(error,''), started_at, finished_at
-		FROM export_jobs ORDER BY id DESC LIMIT $1`, limit)
+		FROM export_jobs`
+	args := []any{}
+	if !all {
+		sql += ` WHERE created_by=$1`
+		args = append(args, user)
+	}
+	sql += fmt.Sprintf(` ORDER BY id DESC LIMIT $%d`, len(args)+1)
+	args = append(args, limit)
+	rows, err := s.pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}

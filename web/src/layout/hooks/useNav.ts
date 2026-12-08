@@ -44,6 +44,10 @@ export function useNav() {
       : useUserStoreHook()?.avatar;
   });
 
+  const isAdmin = computed(() => {
+    return useUserStoreHook()?.roles?.includes("admin") ?? false;
+  });
+
   /** 昵称（如果昵称为空则显示用户名） */
   const username = computed(() => {
     return isAllEmpty(useUserStoreHook()?.nickname)
@@ -86,6 +90,10 @@ export function useNav() {
 
   function backTopMenu() {
     router.push(getTopMenu()?.path);
+  }
+
+  function goAdmin() {
+    router.push("/admin");
   }
 
   function toggleSideBar() {
@@ -146,6 +154,8 @@ export function useNav() {
     pureApp,
     username,
     userAvatar,
+    isAdmin,
+    goAdmin,
     avatarsStyle,
     tooltipEffect
   };

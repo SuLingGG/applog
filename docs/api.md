@@ -35,7 +35,22 @@
 | PATCH | `/api/v1/users/{username}` | `{"role","disabled","password"}`，字段可选 |
 
 - viewer 只能查询/导出；users 写接口返回 `403`。
+- 最后一个有效 admin 不能被降级或禁用（`409`）；不能禁用当前登录账号（`400`）。
 - 首个 admin 由 `APPLOG_ADMIN_USER`/`APPLOG_ADMIN_PASSWORD` 在首次启动时创建；之后改环境变量不会重置已有密码。
+
+## 后台管理（仅 admin）
+
+### GET /api/v1/admin/status
+
+返回概览计数与运行状态：`version`、`uptime_seconds`、`db_size_bytes`、
+`ingest{batches,errors,last_received_at,lag_seconds,recent_errors}`、`partitions`、
+`senders{total,active}`、`users{total,admins,disabled}`、`reports{total,failed}`、
+`export_jobs{total,pending,failed}`、`retention{flow_days,snapshot_days}`。
+只读，不包含业务明细和密钥；viewer 返回 `403`。
+
+### GET /api/v1/admin/jobs
+
+返回 `{"reports":[...],"exports":[...]}`，包含所有用户的报表与导出任务；仅 admin。
 
 ## 总览
 
@@ -180,8 +195,8 @@ conns, in_bytes, out_bytes, in_bps, out_bps, last_ts`；缺失字段为 `null`�
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/api/v1/export/jobs` | `{"kind":"top|sessions|dns","params":{...}}`，参数同对应同步导出 |
-| GET | `/api/v1/export/jobs` | 最近任务，`limit` 默认 50 |
-| GET | `/api/v1/export/jobs/{id}/download` | 下载已完成文件；未完成 409，不存在 404/410 |
+| GET | `/api/v1/export/jobs` | 最近任务，`limit` 默认 50；admin 看全部，viewer 只看自己 |
+| GET | `/api/v1/export/jobs/{id}/download` | 下载已完成文件；未完成 409，不存在 404/410；非本人且非 admin 返回 403 |
 
 任务状态：`pending` → `running` → `done` / `failed`。文件目录由 `APPLOG_EXPORT_DIR` 指定
 （默认 `data/exports`）；单实例仍只允许一个导出任务，重复任务会失败并记录原因。
@@ -229,6 +244,7 @@ hits/devices/dsts/first/last）、`device_rows`（dev/hits/policies/dsts/first/l
 
 ### GET/POST `/api/v1/reports`，DELETE `/api/v1/reports/{id}`
 
+GET 对 admin 返回全部、对 viewer 只返回自己创建的任务；POST/DELETE 仅 admin。
 创建定时摘要：`{"name","interval_hours","webhook"}`。调度器每分钟检查到期任务，生成最近
 24 小时 Markdown 摘要；配置 `webhook` 时 POST：
 

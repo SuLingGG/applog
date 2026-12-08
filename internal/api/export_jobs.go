@@ -66,7 +66,8 @@ func (s *Server) handleCreateExportJob(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListExportJobs(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.st.ListExportJobs(r.Context(), qint(r, "limit", 50))
+	c := claimsFrom(r)
+	rows, err := s.st.ListExportJobs(r.Context(), c.Sub, c.Role == "admin", qint(r, "limit", 50))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "查询导出任务失败")
 		return
@@ -79,6 +80,11 @@ func (s *Server) handleDownloadExportJob(w http.ResponseWriter, r *http.Request)
 	job, err := s.st.GetExportJob(r.Context(), id)
 	if err != nil {
 		writeErr(w, http.StatusNotFound, "导出任务不存在")
+		return
+	}
+	c := claimsFrom(r)
+	if c.Role != "admin" && job.CreatedBy != c.Sub {
+		writeErr(w, http.StatusForbidden, "无权下载该导出任务")
 		return
 	}
 	if job.Status != "done" {

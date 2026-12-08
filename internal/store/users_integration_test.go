@@ -54,4 +54,18 @@ func TestIntegrationUsersAndRoles(t *testing.T) {
 	if err != nil || len(users) < 2 {
 		t.Fatalf("用户列表异常: %v %v", users, err)
 	}
+
+	if _, err := st.UpdateUser(ctx, "admin", "viewer", nil, ""); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("最后一个管理员不能降级: %v", err)
+	}
+	disable := true
+	if _, err := st.UpdateUser(ctx, "admin", "", &disable, ""); !errors.Is(err, ErrLastAdmin) {
+		t.Fatalf("最后一个管理员不能禁用: %v", err)
+	}
+	if _, err := st.CreateUser(ctx, "admin2", "admin123", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.UpdateUser(ctx, "admin", "viewer", nil, ""); err != nil {
+		t.Fatalf("有第二个管理员后可以降级: %v", err)
+	}
 }
