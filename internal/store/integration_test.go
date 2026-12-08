@@ -280,3 +280,39 @@ func TestIntegrationQualityRecentErrors(t *testing.T) {
 		t.Fatalf("recent_errors=%+v", q.RecentErrors)
 	}
 }
+
+// 30 天区间必须走天聚合，且 Top 的服务端排序按聚合列生效。
+func TestIntegrationMonthlyAndTopSort(t *testing.T) {
+	st := testStore(t)
+	defer st.Close()
+	ctx := context.Background()
+	if res := ingestDir(t, st, fixturePath("real"), fixtureReceived); res.Accepted == 0 {
+		t.Fatal("fixture 未入库")
+	}
+	// 第二拍快照才会产生累计量增量，Top 依赖这些聚合。
+	ingestDir(t, st, fixturePath("derived"), fixtureReceived)
+	from := fixtureReceived.AddDate(0, 0, -30)
+	to := fixtureReceived.Add(time.Hour)
+	ov, err := st.Overview(ctx, from, to, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ov.Interval != "day" {
+		t.Fatalf("30 天区间粒度=%s，期望 day", ov.Interval)
+	}
+	out, err := st.Top(ctx, TopQuery{
+		Dim: "app", Metric: "bytes", From: from, To: to,
+		Sort: "pkts", Order: "asc", Page: 1, Limit: 200,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Rows) < 2 {
+		t.Fatalf("Top 行数=%d，期望至少 2 行", len(out.Rows))
+	}
+	for i := 1; i < len(out.Rows); i++ {
+		if out.Rows[i-1].Pkts > out.Rows[i].Pkts {
+			t.Fatalf("pkts 升序被破坏: %d > %d", out.Rows[i-1].Pkts, out.Rows[i].Pkts)
+		}
+	}
+}

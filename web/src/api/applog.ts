@@ -1,4 +1,5 @@
 import { http } from "@/utils/http";
+import { formatToken, getToken } from "@/utils/auth";
 
 /** 设备列表（GET /api/v1/devices） */
 export interface DeviceRow {
@@ -84,6 +85,17 @@ export interface OverviewResult {
 }
 
 export type TopDim = "app" | "domain" | "peer" | "dev" | "port";
+export type TopSortField =
+  | "bytes_total"
+  | "bytes_in"
+  | "bytes_out"
+  | "pkts"
+  | "flows"
+  | "conns_max"
+  | "rate_in_max"
+  | "rate_out_max"
+  | "samples";
+
 export type TopMetric =
   | "bytes"
   | "bytes_in"
@@ -103,6 +115,8 @@ export interface TopParams {
   search?: string;
   page: number;
   limit: number;
+  sort?: TopSortField | "";
+  order?: "asc" | "desc";
 }
 
 export interface TopResult {
@@ -323,3 +337,37 @@ export const getQuality = (params: { from: string; to: string }) =>
   http.request<QualityResult>("get", "/api/v1/quality", {
     params: cleanParams(params)
   });
+
+
+/** 触发浏览器下载服务端 CSV；保留 Bearer 鉴权，避免直接开新窗口丢 token。 */
+export async function exportCSV(
+  path: string,
+  params: Record<string, unknown>
+): Promise<void> {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      query.set(key, String(value));
+    }
+  });
+  const token = getToken();
+  const res = await fetch(`${path}?${query.toString()}`, {
+    headers: token ? { Authorization: formatToken(token) } : undefined
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(text || `导出失败（HTTP ${res.status}）`);
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get("Content-Disposition") || "";
+  const matched = disposition.match(/filename="([^"]+)"/);
+  const filename = matched?.[1] || "applog-export.csv";
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}

@@ -2,7 +2,13 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import QueryForm from "@/components/QueryForm/index.vue";
 import AppPager from "@/components/AppPager/index.vue";
-import { getDNS, getDevices, type DeviceRow, type DnsRow } from "@/api/applog";
+import {
+  exportCSV,
+  getDNS,
+  getDevices,
+  type DeviceRow,
+  type DnsRow
+} from "@/api/applog";
 import { formatTimestamp, presetRange } from "@/utils/time";
 import { useCursorPage } from "@/utils/useCursorPage";
 
@@ -12,6 +18,7 @@ const PAGE_SIZE_DEFAULT = 50;
 const devices = ref<DeviceRow[]>([]);
 const range = ref(presetRange("24h"));
 const pageSize = ref(PAGE_SIZE_DEFAULT);
+const exporting = ref(false);
 const drawerVisible = ref(false);
 const activeRow = ref<DnsRow | null>(null);
 
@@ -96,6 +103,24 @@ function handleSearch(payload: { from: string; to: string }) {
   reset();
 }
 
+async function exportRows() {
+  exporting.value = true;
+  try {
+    await exportCSV("/api/v1/export/dns", {
+      from: range.value.from,
+      to: range.value.to,
+      sender: filters.sender,
+      dev: filters.dev,
+      qname: filters.qname,
+      qtype: filters.qtype,
+      rcode: filters.rcode,
+      app_id: filters.app_id
+    });
+  } finally {
+    exporting.value = false;
+  }
+}
+
 function handleReset(payload: { from: string; to: string }) {
   range.value = { ...payload };
   filters.sender = "";
@@ -145,6 +170,9 @@ onMounted(async () => {
         <el-form-item label="App ID">
           <el-input v-model="filters.app_id" clearable placeholder="app_id" style="width: 110px" />
         </el-form-item>
+        <el-form-item>
+          <el-button :loading="exporting" @click="exportRows">导出 CSV</el-button>
+        </el-form-item>
       </QueryForm>
 
     <el-card shadow="never" class="table-card">
@@ -157,28 +185,29 @@ onMounted(async () => {
           height="100%"
           size="medium"
           :row-config="{ isHover: true, isCurrent: true }"
+          :sort-config="{ trigger: 'cell' }"
           empty-text="暂无 DNS 记录（检查 dns 日志是否开启）"
         >
-          <vxe-column field="ts" title="时间" width="170">
+          <vxe-column field="ts" title="时间" width="170" sortable>
             <template #default="{ row }">{{ formatTimestamp(row.ts) }}</template>
           </vxe-column>
-          <vxe-column field="dev" title="内网 IP" width="140" />
-          <vxe-column field="peer" title="DNS 服务器" width="150" />
-          <vxe-column field="qname" title="域名" min-width="240" />
-          <vxe-column field="qtype" title="类型" width="90">
+          <vxe-column field="dev" title="内网 IP" width="140"  sortable />
+          <vxe-column field="peer" title="DNS 服务器" width="150"  sortable />
+          <vxe-column field="qname" title="域名" min-width="240"  sortable />
+          <vxe-column field="qtype" title="类型" width="90" sortable>
             <template #default="{ row }">{{ qtypeLabel(row.qtype) }}</template>
           </vxe-column>
-          <vxe-column field="rcode" title="RCODE" width="130">
+          <vxe-column field="rcode" title="RCODE" width="130" sortable>
             <template #default="{ row }">{{ rcodeLabel(row.rcode) }}</template>
           </vxe-column>
-          <vxe-column field="a" title="解析结果" min-width="160" />
-          <vxe-column field="app_name" title="应用" min-width="150">
+          <vxe-column field="a" title="解析结果" min-width="160"  sortable />
+          <vxe-column field="app_name" title="应用" min-width="150" sortable>
             <template #default="{ row }">{{ appLabel(row) }}</template>
           </vxe-column>
-          <vxe-column field="mac" title="MAC" width="150">
+          <vxe-column field="mac" title="MAC" width="150" sortable>
             <template #default="{ row }">{{ row.mac || "-" }}</template>
           </vxe-column>
-          <vxe-column field="sender" title="Sender" width="140" />
+          <vxe-column field="sender" title="Sender" width="140"  sortable />
           <vxe-column title="操作" width="80" fixed="right" align="center">
             <template #default="{ row }">
               <el-button link type="primary" @click.stop="openDetail(row)">详情</el-button>

@@ -76,17 +76,18 @@ onMounted(load);
 
     <el-card shadow="never" class="panel">
       <template #header><span class="panel-title">设备接入状态</span></template>
-      <vxe-table :data="data?.devices ?? []" show-overflow size="small" max-height="280" empty-text="暂无设备">
-        <vxe-column field="sender" title="Sender" min-width="160" />
-        <vxe-column field="last_seen" title="最后数据" width="180">
+      <vxe-table :data="data?.devices ?? []" show-overflow size="small" max-height="280"
+          :sort-config="{ trigger: 'cell' }" empty-text="暂无设备">
+        <vxe-column field="sender" title="Sender" min-width="160"  sortable />
+        <vxe-column field="last_seen" title="最后数据" width="180" sortable>
           <template #default="{ row }">{{ formatTimestamp(row.last_seen) }}</template>
         </vxe-column>
-        <vxe-column field="lag_seconds" title="滞后" width="120" align="right">
+        <vxe-column field="lag_seconds" title="滞后" width="120" align="right" sortable>
           <template #default="{ row }">
             <el-tag :type="lagType(row.lag_seconds)" size="small">{{ row.lag_seconds }} s</el-tag>
           </template>
         </vxe-column>
-        <vxe-column field="rulepack" title="规则库" min-width="170" />
+        <vxe-column field="rulepack" title="规则库" min-width="170"  sortable />
         <vxe-column title="采样率" min-width="180">
           <template #default="{ row }">{{ samplingText(row.sampling) }}</template>
         </vxe-column>
@@ -95,14 +96,15 @@ onMounted(load);
 
     <el-card shadow="never" class="panel">
       <template #header><span class="panel-title">最近死信（最多 20 条）</span></template>
-      <vxe-table :data="data?.recent_errors ?? []" show-overflow size="small" max-height="240" empty-text="没有死信，接入正常">
-        <vxe-column field="received_at" title="接收时间" width="180">
+      <vxe-table :data="data?.recent_errors ?? []" show-overflow size="small" max-height="240"
+          :sort-config="{ trigger: 'cell' }" empty-text="没有死信，接入正常">
+        <vxe-column field="received_at" title="接收时间" width="180" sortable>
           <template #default="{ row }">{{ formatTimestamp(row.received_at) }}</template>
         </vxe-column>
-        <vxe-column field="sender" title="Sender" width="150" />
-        <vxe-column field="type" title="类型" width="100" />
-        <vxe-column field="seq" title="Seq" width="90" align="right" />
-        <vxe-column field="reason" title="原因" min-width="320" />
+        <vxe-column field="sender" title="Sender" width="150"  sortable />
+        <vxe-column field="type" title="类型" width="100"  sortable />
+        <vxe-column field="seq" title="Seq" width="90" align="right"  sortable />
+        <vxe-column field="reason" title="原因" min-width="320"  sortable />
       </vxe-table>
     </el-card>
   </div>

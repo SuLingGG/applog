@@ -36,6 +36,13 @@ const customValue = ref<[Date, Date] | null>(
     : [new Date(Date.now() - 24 * 60 * 60 * 1000), new Date()]
 );
 
+const MAX_RANGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+function disabledDate(date: Date) {
+  const now = Date.now();
+  return date.getTime() > now || now - date.getTime() > MAX_RANGE_MS;
+}
+
 function emitRange(value: TimePreset, showCustom = false) {
   if (value === "custom") {
     if (!customValue.value) return;
@@ -84,6 +91,7 @@ watch(
       start-placeholder="开始时间"
       end-placeholder="结束时间"
       :clearable="false"
+      :disabled-date="disabledDate"
       unlink-panels
       @change="handleCustom($event as [Date, Date] | null)"
     />

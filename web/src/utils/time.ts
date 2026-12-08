@@ -1,6 +1,11 @@
 /** 时间范围与展示格式化工具。所有请求参数统一 RFC3339（UTC，带 Z）。 */
 
-export type TimePreset = "1h" | "24h" | "7d" | "30d" | "custom";
+export type TimePreset =
+  | "1h"
+  | "24h"
+  | "7d"
+  | "30d"
+  | "custom";
 
 export const TIME_PRESETS: Array<{ label: string; value: TimePreset }> = [
   { label: "近 1 小时", value: "1h" },

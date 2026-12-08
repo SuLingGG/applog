@@ -4,12 +4,14 @@ import { useRouter } from "vue-router";
 import TimeRange from "@/components/TimeRange/index.vue";
 import AppPager from "@/components/AppPager/index.vue";
 import {
+  exportCSV,
   getDevices,
   getTop,
   type DeviceRow,
   type TopDim,
   type TopMetric,
-  type TopRow
+  type TopRow,
+  type TopSortField
 } from "@/api/applog";
 import {
   formatBytes,
@@ -37,6 +39,9 @@ const filters = reactive({
   sender: "",
   search: ""
 });
+const sortField = ref<TopSortField | "">("");
+const sortOrder = ref<"asc" | "desc">("desc");
+const exporting = ref(false);
 
 const dimOptions: Array<{ label: string; value: TopDim }> = [
   { label: "应用", value: "app" },
@@ -102,7 +107,9 @@ async function loadTop() {
       sender: filters.sender,
       search: filters.search,
       page: page.value,
-      limit: pageSize.value
+      limit: pageSize.value,
+      sort: sortField.value || undefined,
+      order: sortField.value ? sortOrder.value : undefined
     });
     rows.value = res?.rows ?? [];
     total.value = Number(res?.total ?? 0);
@@ -138,6 +145,34 @@ function handleDimChange() {
 
 function handleMetricChange() {
   search();
+}
+
+function handleSortChange(payload: { field?: string; order?: string | null }) {
+  if (!payload?.order || !payload.field) {
+    sortField.value = "";
+  } else {
+    sortField.value = payload.field as TopSortField;
+    sortOrder.value = payload.order === "asc" ? "asc" : "desc";
+  }
+  search();
+}
+
+async function exportTopRows() {
+  exporting.value = true;
+  try {
+    await exportCSV("/api/v1/export/top", {
+      dim: filters.dim,
+      metric: filters.metric,
+      from: range.value.from,
+      to: range.value.to,
+      sender: filters.sender,
+      search: filters.search,
+      sort: sortField.value,
+      order: sortField.value ? sortOrder.value : undefined
+    });
+  } finally {
+    exporting.value = false;
+  }
 }
 
 function handlePageChange(payload: { currentPage: number; pageSize: number }) {
@@ -249,8 +284,9 @@ onMounted(async () => {
         height="100%"
         size="medium"
         :row-config="{ isHover: true, isCurrent: true }"
-        :sort-config="{ trigger: 'cell', remote: false }"
+        :sort-config="{ trigger: 'cell', remote: true }"
         empty-text="暂无数据"
+        @sort-change="handleSortChange"
         @cell-click="handleCellClick"
       >
         <vxe-column type="seq" width="60" title="#" />

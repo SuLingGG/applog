@@ -33,6 +33,8 @@ type TopQuery struct {
 	Sender string
 	Dev    string
 	Search string
+	Sort   string
+	Order  string
 	Page   int
 	Limit  int
 }
@@ -99,6 +101,32 @@ func metricExpr(metric string) string {
 	}
 }
 
+// topSortExpr 只允许已知聚合列，避免把用户输入拼进 ORDER BY。
+func topSortExpr(field string) (string, bool) {
+	switch field {
+	case "bytes_total", "bytes":
+		return "COALESCE(sum(bytes_total),0)", true
+	case "bytes_in":
+		return "COALESCE(sum(bytes_in),0)", true
+	case "bytes_out":
+		return "COALESCE(sum(bytes_out),0)", true
+	case "pkts":
+		return "COALESCE(sum(pkts),0)", true
+	case "flows":
+		return "COALESCE(sum(flows),0)", true
+	case "conns_max", "conns":
+		return "COALESCE(max(conns_max),0)", true
+	case "rate_in_max":
+		return "COALESCE(max(rate_in_max),0)", true
+	case "rate_out_max":
+		return "COALESCE(max(rate_out_max),0)", true
+	case "samples":
+		return "COALESCE(sum(samples),0)", true
+	default:
+		return "", false
+	}
+}
+
 // Top 执行服务端分页的 Top 查询。
 func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 	conf, ok := dimConfs[q.Dim]
@@ -142,6 +170,15 @@ func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 		conds = append(conds, "("+strings.Join(parts, " OR ")+")")
 	}
 
+	orderExpr := metricExpr(q.Metric)
+	if expr, ok := topSortExpr(q.Sort); ok {
+		orderExpr = expr
+	}
+	orderDir := "DESC"
+	if strings.EqualFold(q.Order, "asc") {
+		orderDir = "ASC"
+	}
+
 	sql := fmt.Sprintf(`SELECT %s AS key, %s AS app_id,
 			COALESCE(max(%s),'') AS label,
 			COALESCE(sum(bytes_in),0), COALESCE(sum(bytes_out),0),
@@ -152,10 +189,10 @@ func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 		FROM %s
 		WHERE %s
 		GROUP BY %s
-		ORDER BY %s DESC, key ASC
+		ORDER BY %s %s, key ASC
 		LIMIT $%d OFFSET $%d`,
 		keySel, appIDExpr, conf.label, table, strings.Join(conds, " AND "), keyGroup,
-		metricExpr(q.Metric), len(args)+1, len(args)+2)
+		orderExpr, orderDir, len(args)+1, len(args)+2)
 	args = append(args, q.Limit, (q.Page-1)*q.Limit)
 
 	rows, err := s.pool.Query(ctx, sql, args...)

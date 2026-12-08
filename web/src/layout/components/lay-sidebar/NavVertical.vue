@@ -228,8 +228,8 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 46px;
+  width: 10px;
+  height: 40px;
   padding: 0;
   color: #8c8c8c;
   cursor: pointer;
@@ -243,12 +243,16 @@ onBeforeUnmount(() => {
 }
 
 .sidebar-expand-handle:hover {
-  width: 20px;
+  width: 14px;
   color: var(--app-primary);
   background: var(--app-primary-soft);
 }
 
 .sidebar-expand-handle .edge-arrow {
   opacity: 1;
+}
+
+.edge-arrow.is-right {
+  transform: rotate(180deg);
 }
 </style>
