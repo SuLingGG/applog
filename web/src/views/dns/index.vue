@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import { ElMessage } from "element-plus";
 import QueryForm from "@/components/QueryForm/index.vue";
 import AppPager from "@/components/AppPager/index.vue";
 import {
+  createExportJob,
   exportCSV,
   getDNS,
   getDevices,
@@ -19,6 +21,7 @@ const devices = ref<DeviceRow[]>([]);
 const range = ref(presetRange("24h"));
 const pageSize = ref(PAGE_SIZE_DEFAULT);
 const exporting = ref(false);
+const bgExporting = ref(false);
 const drawerVisible = ref(false);
 const activeRow = ref<DnsRow | null>(null);
 
@@ -121,6 +124,27 @@ async function exportRows() {
   }
 }
 
+async function exportBackground() {
+  bgExporting.value = true;
+  try {
+    await createExportJob("dns", {
+      from: range.value.from,
+      to: range.value.to,
+      sender: filters.sender,
+      dev: filters.dev,
+      qname: filters.qname,
+      qtype: filters.qtype,
+      rcode: filters.rcode,
+      app_id: filters.app_id
+    });
+    ElMessage.success("后台导出任务已创建，可在「导出任务」查看");
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : "创建任务失败");
+  } finally {
+    bgExporting.value = false;
+  }
+}
+
 function handleReset(payload: { from: string; to: string }) {
   range.value = { ...payload };
   filters.sender = "";
@@ -172,6 +196,7 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item>
           <el-button :loading="exporting" @click="exportRows">导出 CSV</el-button>
+          <el-button :loading="bgExporting" @click="exportBackground">后台导出</el-button>
         </el-form-item>
       </QueryForm>
 
@@ -201,6 +226,7 @@ onMounted(async () => {
             <template #default="{ row }">{{ rcodeLabel(row.rcode) }}</template>
           </vxe-column>
           <vxe-column field="a" title="解析结果" min-width="160"  sortable />
+          <vxe-column field="app_category" title="分类" width="110" />
           <vxe-column field="app_name" title="应用" min-width="150" sortable>
             <template #default="{ row }">{{ appLabel(row) }}</template>
           </vxe-column>

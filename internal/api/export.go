@@ -92,6 +92,7 @@ func (s *Server) handleExportSessions(w http.ResponseWriter, r *http.Request) {
 		Dev: qstr(r, "dev"), Peer: qstr(r, "peer"), Domain: qstr(r, "domain"),
 		AppID: qint64(r, "app_id", 0), Proto: qint(r, "proto", 0),
 		Sport: qint(r, "sport", 0), Dport: qint(r, "dport", 0),
+		IfName:   qstr(r, "ifname"),
 		MinBytes: qint64(r, "min_bytes", 0),
 		CursorTS: curTS, CursorID: curID, Limit: 500,
 	}
@@ -253,12 +254,13 @@ func sanitizeFilename(name string) string {
 	}
 	var b strings.Builder
 	for _, r := range name {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
 			b.WriteRune(r)
 		}
 	}
 	if b.Len() == 0 {
 		return "export"
 	}
-	return b.String()
+	// 允许扩展名，但不能出现路径片段。
+	return strings.ReplaceAll(strings.Trim(b.String(), "."), "..", ".")
 }

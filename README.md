@@ -205,6 +205,7 @@ GET  /healthz                   PG 健康检查
 | `APPLOG_ADMIN_USER` / `APPLOG_ADMIN_PASSWORD` | `admin` / `admin` | 管理端登录 |
 | `APPLOG_JWT_SECRET` | 随机 | token 签名密钥；不设置则重启失效 |
 | `APPLOG_WEB_DIR` | `web/dist` | 前端目录 |
+| `APPLOG_EXPORT_DIR` | `data/exports` | 后台导出文件目录 |
 | `APPLOG_MAX_BODY_MB` | `64` | ingest 请求体上限 |
 | `APPLOG_RETENTION_FLOW_DAYS` | `30` | 事件保留天数 |
 | `APPLOG_RETENTION_SNAPSHOT_DAYS` | `365` | 快照保留天数 |

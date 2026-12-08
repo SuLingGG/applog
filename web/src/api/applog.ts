@@ -401,3 +401,45 @@ export async function exportCSV(
   link.remove();
   URL.revokeObjectURL(url);
 }
+
+export type ExportKind = "top" | "sessions" | "dns";
+
+export interface ExportJob {
+  id: number;
+  created_at: string;
+  created_by: string;
+  kind: ExportKind;
+  params: string;
+  status: "pending" | "running" | "done" | "failed";
+  filename?: string;
+  error?: string;
+  started_at?: string;
+  finished_at?: string;
+}
+
+export const createExportJob = (kind: ExportKind, params: Record<string, unknown>) =>
+  http.request<ExportJob>("post", "/api/v1/export/jobs", { data: { kind, params } });
+
+export const getExportJobs = (limit = 50) =>
+  http.request<{ rows: ExportJob[] }>("get", "/api/v1/export/jobs", { params: { limit } });
+
+/** 下载后台导出文件，保留 Bearer 鉴权。 */
+export async function downloadExportJob(job: ExportJob): Promise<void> {
+  const token = getToken();
+  const res = await fetch(`/api/v1/export/jobs/${job.id}/download`, {
+    headers: token ? { Authorization: formatToken(token) } : undefined
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(text || `下载失败（HTTP ${res.status}）`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = job.filename || `export-${job.id}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}

@@ -84,6 +84,7 @@ onMounted(async () => {
           <vxe-column field="dev" title="内网 IP" width="140" />
           <vxe-column field="hostname" title="主机名" min-width="160" />
           <vxe-column field="mac" title="MAC" width="150" />
+          <vxe-column field="vendor" title="厂商" width="110" />
           <vxe-column field="bridge" title="网桥" width="110" />
           <vxe-column field="vlan" title="VLAN" width="80" align="right" />
           <vxe-column field="ipver" title="IPv" width="70" align="right" />

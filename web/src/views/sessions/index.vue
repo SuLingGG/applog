@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import { ElMessage } from "element-plus";
 import { useRoute } from "vue-router";
 import QueryForm from "@/components/QueryForm/index.vue";
 import AppPager from "@/components/AppPager/index.vue";
 import {
+  createExportJob,
   exportCSV,
   getDevices,
   getSessions,
@@ -36,6 +38,7 @@ const initialRange =
 
 const loading = ref(false);
 const exporting = ref(false);
+const bgExporting = ref(false);
 const devices = ref<DeviceRow[]>([]);
 const rows = ref<SessionRow[]>([]);
 const range = ref(initialRange ?? presetRange("24h"));
@@ -181,6 +184,19 @@ async function exportRows() {
     await exportCSV("/api/v1/export/sessions", params);
   } finally {
     exporting.value = false;
+  }
+}
+
+async function exportBackground() {
+  bgExporting.value = true;
+  try {
+    const { limit: _limit, cursor: _cursor, ...params } = buildParams();
+    await createExportJob("sessions", params);
+    ElMessage.success("后台导出任务已创建，可在「导出任务」查看");
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : "创建任务失败");
+  } finally {
+    bgExporting.value = false;
   }
 }
 

@@ -8,6 +8,9 @@
 
 ### 新增
 
+- 新增后台导出任务与「导出任务」页：Top/会话/DNS 可异步生成 CSV，服务端保存并下载；仍保持单并发导出。
+- 设备资产页增加厂商标识；DNS 列表增加应用分类。
+
 - 新增 appdpi NDJSON 日志接入：支持 gzip、Bearer token、逐行解析、按 `(sender, boot, t, seq)` 幂等，事务提交成功后才返回 2xx。
 - 新增 PostgreSQL 存储：设备/应用/域名/接口维度表，会话、DNS、策略事件与分钟快照按 UTC 天分区。
 - 新增预聚合：按分钟/小时/天写入 `dev/app/domain/peer/port` 维度，查询按时间范围自动选择粒度。

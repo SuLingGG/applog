@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import { ElMessage } from "element-plus";
 import { useRouter } from "vue-router";
 import TimeRange from "@/components/TimeRange/index.vue";
 import AppPager from "@/components/AppPager/index.vue";
 import {
+  createExportJob,
   exportCSV,
   getDevices,
   getTop,
@@ -42,6 +44,7 @@ const filters = reactive({
 const sortField = ref<TopSortField | "">("");
 const sortOrder = ref<"asc" | "desc">("desc");
 const exporting = ref(false);
+const bgExporting = ref(false);
 
 const dimOptions: Array<{ label: string; value: TopDim }> = [
   { label: "应用", value: "app" },
@@ -176,6 +179,27 @@ async function exportTopRows() {
   }
 }
 
+async function exportBackground() {
+  bgExporting.value = true;
+  try {
+    await createExportJob("top", {
+      dim: filters.dim,
+      metric: filters.metric,
+      from: range.value.from,
+      to: range.value.to,
+      sender: filters.sender,
+      search: filters.search,
+      sort: sortField.value,
+      order: sortField.value ? sortOrder.value : undefined
+    });
+    ElMessage.success("后台导出任务已创建，可在「导出任务」查看");
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : "创建任务失败");
+  } finally {
+    bgExporting.value = false;
+  }
+}
+
 function handlePageChange(payload: { currentPage: number; pageSize: number }) {
   page.value = payload.currentPage;
   pageSize.value = payload.pageSize;
@@ -276,6 +300,8 @@ onMounted(async () => {
           @clear="search"
         />
         <el-button type="primary" :loading="loading" @click="search">查询</el-button>
+        <el-button :loading="exporting" @click="exportTopRows">导出 CSV</el-button>
+        <el-button :loading="bgExporting" @click="exportBackground">后台导出</el-button>
       </div>
 
     <el-card shadow="never" class="table-card">

@@ -86,6 +86,15 @@ export default {
       }
     },
     {
+      path: "/export-jobs",
+      name: "ExportJobs",
+      component: () => import("@/views/exportJobs/index.vue"),
+      meta: {
+        title: "导出任务",
+        icon: "ep/download"
+      }
+    },
+    {
       path: "/quality",
       name: "Quality",
       component: () => import("@/views/quality/index.vue"),
