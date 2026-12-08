@@ -58,6 +58,12 @@
   停 applog 产生 spool，恢复后补发并清空；`--log-flow-sample 2` 的采样声明落库。
   TLS 段按确认的 B 方案不做，见 `docs/REALLINK.md`。
 
+### 新增
+
+- Top 增加「接口」维度（按 flow_events.ifname 聚合），会话支持 ifname 过滤，可从接口下钻会话。
+- 总览趋势支持「趋势/热力」切换，热力图按天×小时展示流量分布。
+- 新增 `docs/PANALOG-GAP.md`，并完成真实 appdpi 的 8 类日志端到端验证（含策略命中 traffic）。
+
 ### 修复
 
 - 兼容 appdpi `c0596ca` 的 Authorization 头缺少 CRLF 的缺陷，避免启用 token 时 ingest 永久 401、spool 无法排空。

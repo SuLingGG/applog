@@ -75,7 +75,7 @@
 
 | 参数 | 取值 |
 |---|---|
-| `dim` | `app` `domain` `peer` `dev` `port` |
+| `dim` | `app` `domain` `peer` `dev` `port` `ifname` |
 | `metric` | `bytes`(默认) `bytes_in` `bytes_out` `pkts` `flows` `conns` `rate` |
 | `from` `to` `sender` | 同上 |
 | `dev` | 内网 IP 精确过滤（设备详情页用） |
@@ -100,7 +100,7 @@
 
 ### GET /api/v1/sessions
 
-参数：`from` `to` `sender` `dev` `peer` `domain` `app_id` `proto` `sport` `dport`
+参数：`from` `to` `sender` `dev` `peer` `domain` `ifname` `app_id` `proto` `sport` `dport`
 `min_bytes` `limit`(默认 50) `cursor`（上一页返回的 `next_cursor`）。
 
 ```json
@@ -129,6 +129,12 @@ keyset 分页：`next_cursor` 是不透明字符串，原样回传即可。
 字段与 `traffic` 记录一致。
 
 ## 设备 / 质量
+
+`GET /api/v1/assets` → 设备资产（ip 快照最新态）：
+
+参数：`sender`、`search`（IP/主机名/MAC 模糊）、`limit`（默认 500，最大 2000）。
+返回 `dev, hostname, mac, bridge, vendor, vlan, ipver, inblacklist, online_ms, live,
+conns, in_bytes, out_bytes, in_bps, out_bps, last_ts`；缺失字段为 `null`，不补零。
 
 `GET /api/v1/devices` → `{"rows":[{"sender":"...","schema_version":2,"engine":"1.0.0",
 "rulepack":"...","app_top_n":8,"geoip":"...","sampling":{...},

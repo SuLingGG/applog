@@ -113,7 +113,7 @@ export interface OverviewResult {
   categories: ProtocolRow[];
 }
 
-export type TopDim = "app" | "domain" | "peer" | "dev" | "port";
+export type TopDim = "app" | "domain" | "peer" | "dev" | "port" | "ifname";
 export type TopSortField =
   | "bytes_total"
   | "bytes_in"
@@ -197,6 +197,7 @@ export interface SessionsParams {
   dev?: string;
   peer?: string;
   domain?: string;
+  ifname?: string;
   app_id?: number | string;
   proto?: number | string;
   sport?: number | string;
