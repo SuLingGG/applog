@@ -100,6 +100,7 @@ const dimOptions: Array<{ label: string; value: TopDim }> = [
   { label: "端口", value: "port" },
   { label: "接口", value: "ifname" },
   { label: "国家/地区", value: "country" },
+  { label: "区县", value: "district" },
   { label: "运营商", value: "isp" }
 ];
 

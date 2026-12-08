@@ -471,3 +471,13 @@ body[layout="vertical"] .app-main .table-card {
   border-radius: var(--rp-radius-card) !important;
   box-shadow: none !important;
 }
+
+/* 策略事件详情字段多，给足高度并让 body 独立滚动 */
+.traffic-detail-dialog {
+  height: 72vh;
+}
+
+.traffic-detail-dialog .el-dialog__body {
+  max-height: calc(72vh - 74px);
+  overflow: auto;
+}

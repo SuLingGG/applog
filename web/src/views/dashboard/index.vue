@@ -9,6 +9,7 @@ import {
   getDevices,
   getOverview,
   getTop,
+  getTrafficIntel,
   type DeviceRow,
   type OverviewResult,
   type TopRow
@@ -32,6 +33,7 @@ const sender = ref("");
 const preset = ref<TimePreset>("24h");
 const range = ref(presetRange("24h"));
 const data = ref<OverviewResult | null>(null);
+const policyRisk = ref({ total: 0, deny: 0, enforce: 0, dryrun: 0 });
 const rankRows = ref<{
   apps: TopRow[];
   domains: TopRow[];
@@ -426,6 +428,25 @@ async function loadDevices() {
   }
 }
 
+async function loadPolicyRisk() {
+  try {
+    const res = await getTrafficIntel({
+      from: range.value.from,
+      to: range.value.to,
+      sender: sender.value,
+      limit: 1
+    });
+    policyRisk.value = {
+      total: Number(res?.total ?? 0),
+      deny: Number(res?.deny ?? 0),
+      enforce: Number(res?.enforce ?? 0),
+      dryrun: Number(res?.dryrun ?? 0)
+    };
+  } catch {
+    policyRisk.value = { total: 0, deny: 0, enforce: 0, dryrun: 0 };
+  }
+}
+
 async function loadRankings() {
   const params = {
     metric: "bytes" as const,
@@ -462,6 +483,7 @@ async function loadOverview() {
       sender: sender.value
     });
     void loadRankings();
+    void loadPolicyRisk();
   } catch {
     data.value = null;
   } finally {
@@ -539,6 +561,11 @@ function rankPercent(row: TopRow, max: number): string {
         <p>{{ rangeLabel }} · {{ sender || "全部设备" }}</p>
       </div>
       <div class="page-head__actions">
+        <router-link v-if="policyRisk.total" to="/traffic-intel" class="policy-pill">
+          <span class="policy-dot" :class="{ danger: policyRisk.deny > 0 }" />
+          策略命中 {{ formatNumber(policyRisk.total) }}
+          <em v-if="policyRisk.deny">· deny {{ formatNumber(policyRisk.deny) }}</em>
+        </router-link>
         <span class="live-pill"><span class="live-dot" />数据视图</span>
         <el-button :loading="loading" @click="refresh">刷新</el-button>
       </div>
@@ -709,6 +736,39 @@ function rankPercent(row: TopRow, max: number): string {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+.policy-pill {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+  color: var(--rp-subtle);
+  text-decoration: none;
+  background: var(--rp-overlay);
+  border-radius: 999px;
+}
+
+.policy-pill:hover {
+  color: var(--rp-text);
+}
+
+.policy-pill em {
+  font-style: normal;
+  color: var(--rp-love);
+}
+
+.policy-dot {
+  width: 5px;
+  height: 5px;
+  background: var(--rp-gold);
+  border-radius: 999px;
+}
+
+.policy-dot.danger {
+  background: var(--rp-love);
 }
 
 .live-pill {

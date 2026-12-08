@@ -573,9 +573,9 @@ const flowInsertSQL = `INSERT INTO flow_events
 	 app_name_zh, app_category, app_cat_id, domain, pkts_c2s, pkts_s2c, bytes_c2s,
 	 bytes_s2c, bytes_total, dur_ms, first_seen_ms, last_seen_ms, end_ts, tcp_state,
 	 rtt_us, clnt_us, mss, retrans_c2s, retrans_s2c, ifname, mac,
-	 country, province, city, isp, asn, trunc)
+	 country, province, city, district, isp, asn, trunc)
 	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
-	 $21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39)
+	 $21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40)
 	ON CONFLICT (sender, boot, seq, ts) DO NOTHING`
 
 func applyFlow(ctx context.Context, tx pgx.Tx, r *model.Record, dims *dimBuffer) (bool, error) {
@@ -592,7 +592,7 @@ func applyFlow(ctx context.Context, tx pgx.Tx, r *model.Record, dims *dimBuffer)
 		nullStr(f.Domain), f.PktsC2S, f.PktsS2C, f.BytesC2S, f.BytesS2C, total, f.DurMs,
 		f.FirstSeenMs, f.LastSeenMs, f.EndTS, f.TCPState, f.RTTUs, f.ClntUs, f.MSS,
 		f.RetransC2S, f.RetransS2C, nullStr(f.IfName), nullStr(f.Mac),
-		nullStr(f.Country), nullStr(f.Province), nullStr(f.City), nullStr(f.ISP), f.ASN, f.Trunc)
+		nullStr(f.Country), nullStr(f.Province), nullStr(f.City), nullStr(f.District), nullStr(f.ISP), f.ASN, f.Trunc)
 	if err != nil {
 		return false, fmt.Errorf("写入 flow: %w", err)
 	}
@@ -621,8 +621,8 @@ func applyFlow(ctx context.Context, tx pgx.Tx, r *model.Record, dims *dimBuffer)
 
 const dnsInsertSQL = `INSERT INTO dns_events
 	(sender, boot, seq, ts, dev, peer, qname, qtype, a, app_id, app_name, app_category,
-	 app_cat_id, rcode, mac, country, province, city, isp, asn, trunc)
-	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+	 app_cat_id, rcode, mac, country, province, city, district, isp, asn, trunc)
+	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
 	ON CONFLICT (sender, boot, seq, ts) DO NOTHING`
 
 func applyDNS(ctx context.Context, tx pgx.Tx, r *model.Record, dims *dimBuffer) (bool, error) {
@@ -631,7 +631,7 @@ func applyDNS(ctx context.Context, tx pgx.Tx, r *model.Record, dims *dimBuffer) 
 		r.Sender, r.Boot, r.Seq, r.TSOf(), d.Dev, nullStr(d.Peer), d.QName, d.QType,
 		nullStr(d.A), d.AppID, nullStr(d.AppName), nullStr(d.AppCategory), d.AppCatID,
 		d.RCode, nullStr(d.Mac), nullStr(d.Country), nullStr(d.Province), nullStr(d.City),
-		nullStr(d.ISP), d.ASN, d.Trunc)
+		nullStr(d.District), nullStr(d.ISP), d.ASN, d.Trunc)
 	if err != nil {
 		return false, fmt.Errorf("写入 dns: %w", err)
 	}
@@ -643,18 +643,37 @@ func applyDNS(ctx context.Context, tx pgx.Tx, r *model.Record, dims *dimBuffer) 
 }
 
 const trafficInsertSQL = `INSERT INTO traffic_events
-	(sender, boot, seq, ts, wall_time, kind, dev, dst, sport, dport, proto, appname,
-	 appcname, policy_id, description, mode, country, province, city, isp, asn)
-	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+	(sender, boot, seq, ts, schema, wall_time, phase, hit_ts, flow_id, kind, action, mode,
+	 policy_id, rule_desc, sched, description, dev, dst, sport, dport, proto, ipver, ifname,
+	 app_id, app_name, app_name_zh, app_category, app_cat_id, app_flags, app_source, domain,
+	 domain_source, src_mac, src_host, country, province, city, district, isp, asn, geo_iso,
+	 geo_source, pipe, pipe_name, ttl_s, pri, tos, duration_ms, first_seen_ms, last_seen_ms,
+	 bytes_c2s, bytes_s2c, pkts_c2s, pkts_s2c, rtt_us, clnt_us, mss, retrans_c2s,
+	 retrans_s2c, ja3_known, tcp_state, rulepack)
+	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+	 $11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
+	 $21,$22,$23,$24,$25,$26,$27,$28,$29,$30,
+	 $31,$32,$33,$34,$35,$36,$37,$38,$39,$40,
+	 $41,$42,$43,$44,$45,$46,$47,$48,$49,$50,
+	 $51,$52,$53,$54,$55,$56,$57,$58,$59,$60,
+	 $61,$62)
 	ON CONFLICT (sender, boot, seq, ts) DO NOTHING`
 
 func applyTraffic(ctx context.Context, tx pgx.Tx, r *model.Record) (bool, error) {
 	t := r.Traffic
 	ct, err := tx.Exec(ctx, trafficInsertSQL,
-		r.Sender, r.Boot, r.Seq, r.TSOf(), nullStr(t.WallTime), nullStr(t.Kind), t.Dev,
-		nullStr(t.Dst), t.Sport, t.Dport, t.Proto, nullStr(t.AppName), nullStr(t.AppCName),
-		t.PolicyID, nullStr(t.Description), nullStr(t.Mode), nullStr(t.Country),
-		nullStr(t.Province), nullStr(t.City), nullStr(t.ISP), t.ASN)
+		r.Sender, r.Boot, r.Seq, r.TSOf(), t.Schema, nullStr(t.WallTime), nullStr(t.Phase),
+		t.HitTS, nullStr(t.FlowID), nullStr(t.Kind), nullStr(t.Action), nullStr(t.Mode),
+		t.PolicyID, nullStr(t.RuleDesc), nullStr(t.Sched), nullStr(t.Description), t.Dev,
+		nullStr(t.Dst), t.Sport, t.Dport, t.Proto, t.IPVer, nullStr(t.IfName), t.AppID,
+		nullStr(t.AppName), nullStr(t.AppCName), nullStr(t.AppCategory), t.AppCatID,
+		t.AppFlags, nullStr(t.AppSource), nullStr(t.Domain), nullStr(t.DomainSource),
+		nullStr(t.SrcMac), nullStr(t.SrcHost), nullStr(t.Country), nullStr(t.Province),
+		nullStr(t.City), nullStr(t.District), nullStr(t.ISP), t.ASN, nullStr(t.GeoISO),
+		nullStr(t.GeoSource), t.Pipe, nullStr(t.PipeName), t.TTLS, t.Pri, t.TOS,
+		t.DurationMS, t.FirstSeenMS, t.LastSeenMS, t.BytesC2S, t.BytesS2C, t.PktsC2S,
+		t.PktsS2C, t.RTTUS, t.ClntUS, t.MSS, t.RetransC2S, t.RetransS2C, t.JA3Known,
+		t.TCPState, nullStr(t.Rulepack))
 	if err != nil {
 		return false, fmt.Errorf("写入 traffic: %w", err)
 	}

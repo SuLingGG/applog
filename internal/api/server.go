@@ -253,7 +253,9 @@ func (s *Server) handleTraffic(w http.ResponseWriter, r *http.Request) {
 	}
 	f := store.TrafficFilter{
 		From: from, To: to, Sender: qstr(r, "sender"), Dev: qstr(r, "dev"),
-		Dst: qstr(r, "dst"), Kind: qstr(r, "type"), Mode: qstr(r, "mode"),
+		Dst: qstr(r, "dst"), FlowID: qstr(r, "flow_id"),
+		Kind: qstr(r, "type"), Action: qstr(r, "action"),
+		Phase: qstr(r, "phase"), Mode: qstr(r, "mode"),
 		PolicyID: qint(r, "policy_id", 0), CursorTS: curTS, CursorID: curID,
 		Limit: qint(r, "limit", 50),
 	}

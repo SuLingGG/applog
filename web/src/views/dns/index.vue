@@ -323,6 +323,11 @@ onMounted(async () => {
         <el-descriptions-item label="应用">{{ appLabel(activeRow) }}</el-descriptions-item>
         <el-descriptions-item label="应用分类">{{ activeRow.app_category || "-" }}</el-descriptions-item>
         <el-descriptions-item label="MAC">{{ activeRow.mac || "-" }}</el-descriptions-item>
+        <el-descriptions-item label="DNS 服务器地区">
+          {{ [activeRow.country, activeRow.province, activeRow.city, activeRow.district].filter(Boolean).join(" / ") || "-" }}
+          / {{ activeRow.isp || "-" }}
+        </el-descriptions-item>
+        <el-descriptions-item label="ASN">{{ activeRow.asn || "-" }}</el-descriptions-item>
         <el-descriptions-item label="Sender">{{ activeRow.sender || "-" }}</el-descriptions-item>
       </el-descriptions>
     </el-dialog>

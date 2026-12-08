@@ -517,6 +517,13 @@ onMounted(async () => {
         <el-descriptions-item label="接口 / MAC">
           {{ activeRow.ifname || "-" }} / {{ activeRow.mac || "-" }}
         </el-descriptions-item>
+        <el-descriptions-item label="地区 / 运营商">
+          {{ [activeRow.country, activeRow.province, activeRow.city, activeRow.district].filter(Boolean).join(" / ") || "-" }}
+          / {{ activeRow.isp || "-" }}
+        </el-descriptions-item>
+        <el-descriptions-item label="ASN">
+          {{ activeRow.asn || "-" }}
+        </el-descriptions-item>
         <el-descriptions-item label="Sender">
           {{ activeRow.sender || "-" }}
         </el-descriptions-item>

@@ -213,6 +213,8 @@ func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 		return s.topFlowDim(ctx, q, "ifname")
 	case "country":
 		return s.topFlowDim(ctx, q, "country")
+	case "district":
+		return s.topFlowDim(ctx, q, "district")
 	case "isp":
 		return s.topFlowDim(ctx, q, "isp")
 	}
@@ -602,6 +604,7 @@ type SessionRow struct {
 	Country     string    `json:"country,omitempty"`
 	Province    string    `json:"province,omitempty"`
 	City        string    `json:"city,omitempty"`
+	District    string    `json:"district,omitempty"`
 	ISP         string    `json:"isp,omitempty"`
 	ASN         *int64    `json:"asn,omitempty"`
 	Sender      string    `json:"sender"`
@@ -667,7 +670,7 @@ func (s *Store) Sessions(ctx context.Context, f SessionFilter) (SessionResult, e
 			COALESCE(domain,''), pkts_c2s, pkts_s2c, bytes_c2s, bytes_s2c,
 			bytes_total, dur_ms, first_seen_ms, last_seen_ms, tcp_state, rtt_us, clnt_us, mss,
 			retrans_c2s, retrans_s2c, COALESCE(ifname,''), COALESCE(mac,''),
-			COALESCE(country,''), COALESCE(province,''), COALESCE(city,''), COALESCE(isp,''), asn, sender
+			COALESCE(country,''), COALESCE(province,''), COALESCE(city,''), COALESCE(district,''), COALESCE(isp,''), asn, sender
 		FROM flow_events WHERE %s ORDER BY ts DESC, id DESC LIMIT $%d`,
 		strings.Join(conds, " AND "), len(args))
 	rows, err := s.pool.Query(ctx, sql, args...)
@@ -683,7 +686,7 @@ func (s *Store) Sessions(ctx context.Context, f SessionFilter) (SessionResult, e
 			&r.PktsC2S, &r.PktsS2C, &r.BytesC2S, &r.BytesS2C, &r.BytesTotal, &r.DurMS,
 			&r.FirstSeenMS, &r.LastSeenMS, &r.TCPState, &r.RTTUS, &r.ClntUS, &r.MSS,
 			&r.RetransC2S, &r.RetransS2C, &r.IfName, &r.Mac, &r.Country, &r.Province,
-			&r.City, &r.ISP, &r.ASN, &r.Sender); err != nil {
+			&r.City, &r.District, &r.ISP, &r.ASN, &r.Sender); err != nil {
 			return res, err
 		}
 		res.Rows = append(res.Rows, r)
@@ -729,6 +732,7 @@ type DNSRow struct {
 	Country     string    `json:"country,omitempty"`
 	Province    string    `json:"province,omitempty"`
 	City        string    `json:"city,omitempty"`
+	District    string    `json:"district,omitempty"`
 	ISP         string    `json:"isp,omitempty"`
 	ASN         *int64    `json:"asn,omitempty"`
 	Sender      string    `json:"sender"`
@@ -778,7 +782,7 @@ func (s *Store) DNS(ctx context.Context, f DNSFilter) (DNSResult, error) {
 	args = append(args, f.Limit+1)
 	sql := fmt.Sprintf(`SELECT id, ts, dev, COALESCE(peer,''), qname, qtype, COALESCE(a,''), app_id,
 			COALESCE(app_name,''), COALESCE(app_category,''), rcode, COALESCE(mac,''),
-			COALESCE(country,''), COALESCE(province,''), COALESCE(city,''), COALESCE(isp,''), asn, sender
+			COALESCE(country,''), COALESCE(province,''), COALESCE(city,''), COALESCE(district,''), COALESCE(isp,''), asn, sender
 		FROM dns_events WHERE %s ORDER BY ts DESC, id DESC LIMIT $%d`,
 		strings.Join(conds, " AND "), len(args))
 	rows, err := s.pool.Query(ctx, sql, args...)
@@ -791,7 +795,7 @@ func (s *Store) DNS(ctx context.Context, f DNSFilter) (DNSResult, error) {
 		var r DNSRow
 		if err := rows.Scan(&r.ID, &r.TS, &r.Dev, &r.Peer, &r.QName, &r.QType, &r.A,
 			&r.AppID, &r.AppName, &r.AppCategory, &r.RCode, &r.Mac, &r.Country,
-			&r.Province, &r.City, &r.ISP, &r.ASN, &r.Sender); err != nil {
+			&r.Province, &r.City, &r.District, &r.ISP, &r.ASN, &r.Sender); err != nil {
 			return res, err
 		}
 		res.Rows = append(res.Rows, r)
@@ -808,7 +812,10 @@ type TrafficFilter struct {
 	Sender   string
 	Dev      string
 	Dst      string
+	FlowID   string
 	Kind     string
+	Action   string
+	Phase    string
 	Mode     string
 	PolicyID int
 	CursorTS time.Time
@@ -816,27 +823,69 @@ type TrafficFilter struct {
 	Limit    int
 }
 
+// TrafficRow 保持旧字段名（type/desc/appname/appcname）兼容，同时透出 traffic schema=2 全字段。
 type TrafficRow struct {
-	ID          int64     `json:"id"`
-	TS          time.Time `json:"ts"`
-	WallTime    string    `json:"time,omitempty"`
-	Kind        string    `json:"type,omitempty"`
-	Dev         string    `json:"dev"`
-	Dst         string    `json:"dst,omitempty"`
-	Sport       *int      `json:"sport,omitempty"`
-	Dport       *int      `json:"dport,omitempty"`
-	Proto       *int      `json:"proto,omitempty"`
-	AppName     string    `json:"appname,omitempty"`
-	AppCName    string    `json:"appcname,omitempty"`
-	PolicyID    *int      `json:"policy_id,omitempty"`
-	Description string    `json:"desc,omitempty"`
-	Mode        string    `json:"mode,omitempty"`
-	Country     string    `json:"country,omitempty"`
-	Province    string    `json:"province,omitempty"`
-	City        string    `json:"city,omitempty"`
-	ISP         string    `json:"isp,omitempty"`
-	ASN         *int64    `json:"asn,omitempty"`
-	Sender      string    `json:"sender"`
+	ID           int64     `json:"id"`
+	TS           time.Time `json:"ts"`
+	Schema       *int      `json:"schema,omitempty"`
+	WallTime     string    `json:"time,omitempty"`
+	Phase        string    `json:"phase,omitempty"`
+	HitTS        *int64    `json:"hit_ts,omitempty"`
+	FlowID       string    `json:"flow_id,omitempty"`
+	Kind         string    `json:"type,omitempty"`
+	Action       string    `json:"action,omitempty"`
+	Mode         string    `json:"mode,omitempty"`
+	PolicyID     *int      `json:"policy_id,omitempty"`
+	RuleDesc     string    `json:"rule_desc,omitempty"`
+	Sched        string    `json:"sched,omitempty"`
+	Description  string    `json:"desc,omitempty"`
+	Dev          string    `json:"dev"`
+	Dst          string    `json:"dst,omitempty"`
+	Sport        *int      `json:"sport,omitempty"`
+	Dport        *int      `json:"dport,omitempty"`
+	Proto        *int      `json:"proto,omitempty"`
+	IPVer        *int      `json:"ipver,omitempty"`
+	IfName       string    `json:"ifname,omitempty"`
+	AppID        *int64    `json:"app_id,omitempty"`
+	AppName      string    `json:"appname,omitempty"`
+	AppCName     string    `json:"appcname,omitempty"`
+	AppCategory  string    `json:"app_category,omitempty"`
+	AppCatID     *int      `json:"app_cat_id,omitempty"`
+	AppFlags     *int      `json:"app_flags,omitempty"`
+	AppSource    string    `json:"app_source,omitempty"`
+	Domain       string    `json:"domain,omitempty"`
+	DomainSource string    `json:"domain_source,omitempty"`
+	SrcMac       string    `json:"src_mac,omitempty"`
+	SrcHost      string    `json:"src_host,omitempty"`
+	Country      string    `json:"country,omitempty"`
+	Province     string    `json:"province,omitempty"`
+	City         string    `json:"city,omitempty"`
+	District     string    `json:"district,omitempty"`
+	ISP          string    `json:"isp,omitempty"`
+	ASN          *int64    `json:"asn,omitempty"`
+	GeoISO       string    `json:"geo_iso,omitempty"`
+	GeoSource    string    `json:"geo_source,omitempty"`
+	Pipe         *int      `json:"pipe,omitempty"`
+	PipeName     string    `json:"pipe_name,omitempty"`
+	TTLS         *int      `json:"ttl_s,omitempty"`
+	Pri          *int      `json:"pri,omitempty"`
+	TOS          *int      `json:"tos,omitempty"`
+	DurationMS   *int64    `json:"duration_ms,omitempty"`
+	FirstSeenMS  *int64    `json:"first_seen_ms,omitempty"`
+	LastSeenMS   *int64    `json:"last_seen_ms,omitempty"`
+	BytesC2S     *int64    `json:"bytes_c2s,omitempty"`
+	BytesS2C     *int64    `json:"bytes_s2c,omitempty"`
+	PktsC2S      *int64    `json:"pkts_c2s,omitempty"`
+	PktsS2C      *int64    `json:"pkts_s2c,omitempty"`
+	RTTUS        *int      `json:"rtt_us,omitempty"`
+	ClntUS       *int      `json:"clnt_us,omitempty"`
+	MSS          *int      `json:"mss,omitempty"`
+	RetransC2S   *int      `json:"retrans_c2s,omitempty"`
+	RetransS2C   *int      `json:"retrans_s2c,omitempty"`
+	JA3Known     *int      `json:"ja3_known,omitempty"`
+	TCPState     *int      `json:"tcp_state,omitempty"`
+	Rulepack     string    `json:"rulepack,omitempty"`
+	Sender       string    `json:"sender"`
 }
 
 type TrafficResult struct {
@@ -867,8 +916,17 @@ func (s *Store) Traffic(ctx context.Context, f TrafficFilter) (TrafficResult, er
 	if f.Dst != "" {
 		add("dst=$%d", f.Dst)
 	}
+	if f.FlowID != "" {
+		add("flow_id=$%d", f.FlowID)
+	}
 	if f.Kind != "" {
 		add("kind=$%d", f.Kind)
+	}
+	if f.Action != "" {
+		add("COALESCE(NULLIF(action,''), CASE kind WHEN 'permit' THEN 'allow' WHEN 'ratelimit' THEN 'shape' ELSE 'deny' END)=$%d", f.Action)
+	}
+	if f.Phase != "" {
+		add("phase=$%d", f.Phase)
 	}
 	if f.Mode != "" {
 		add("mode=$%d", f.Mode)
@@ -881,10 +939,19 @@ func (s *Store) Traffic(ctx context.Context, f TrafficFilter) (TrafficResult, er
 		conds = append(conds, fmt.Sprintf("(ts,id)<($%d,$%d)", len(args)-1, len(args)))
 	}
 	args = append(args, f.Limit+1)
-	sql := fmt.Sprintf(`SELECT id, ts, COALESCE(wall_time,''), COALESCE(kind,''), dev, COALESCE(dst,''),
-			sport, dport, proto, COALESCE(appname,''), COALESCE(appcname,''), policy_id,
-			COALESCE(description,''), COALESCE(mode,''),
-			COALESCE(country,''), COALESCE(province,''), COALESCE(city,''), COALESCE(isp,''), asn, sender
+	sql := fmt.Sprintf(`SELECT id, ts, schema, COALESCE(wall_time,''), COALESCE(phase,''),
+			hit_ts, COALESCE(flow_id,''), COALESCE(kind,''), COALESCE(action,''),
+			COALESCE(mode,''), policy_id, COALESCE(rule_desc,''), COALESCE(sched,''),
+			COALESCE(description,''), dev, COALESCE(dst,''), sport, dport, proto, ipver,
+			COALESCE(ifname,''), app_id, COALESCE(app_name,''), COALESCE(app_name_zh,''),
+			COALESCE(app_category,''), app_cat_id, app_flags, COALESCE(app_source,''),
+			COALESCE(domain,''), COALESCE(domain_source,''), COALESCE(src_mac,''),
+			COALESCE(src_host,''), COALESCE(country,''), COALESCE(province,''),
+			COALESCE(city,''), COALESCE(district,''), COALESCE(isp,''), asn,
+			COALESCE(geo_iso,''), COALESCE(geo_source,''), pipe, COALESCE(pipe_name,''),
+			ttl_s, pri, tos, duration_ms, first_seen_ms, last_seen_ms, bytes_c2s,
+			bytes_s2c, pkts_c2s, pkts_s2c, rtt_us, clnt_us, mss, retrans_c2s,
+			retrans_s2c, ja3_known, tcp_state, COALESCE(rulepack,''), sender
 		FROM traffic_events WHERE %s ORDER BY ts DESC, id DESC LIMIT $%d`,
 		strings.Join(conds, " AND "), len(args))
 	rows, err := s.pool.Query(ctx, sql, args...)
@@ -895,9 +962,17 @@ func (s *Store) Traffic(ctx context.Context, f TrafficFilter) (TrafficResult, er
 	res := TrafficResult{Rows: []TrafficRow{}}
 	for rows.Next() {
 		var r TrafficRow
-		if err := rows.Scan(&r.ID, &r.TS, &r.WallTime, &r.Kind, &r.Dev, &r.Dst, &r.Sport,
-			&r.Dport, &r.Proto, &r.AppName, &r.AppCName, &r.PolicyID, &r.Description,
-			&r.Mode, &r.Country, &r.Province, &r.City, &r.ISP, &r.ASN, &r.Sender); err != nil {
+		if err := rows.Scan(&r.ID, &r.TS, &r.Schema, &r.WallTime, &r.Phase, &r.HitTS,
+			&r.FlowID, &r.Kind, &r.Action, &r.Mode, &r.PolicyID, &r.RuleDesc,
+			&r.Sched, &r.Description, &r.Dev, &r.Dst, &r.Sport, &r.Dport,
+			&r.Proto, &r.IPVer, &r.IfName, &r.AppID, &r.AppName, &r.AppCName,
+			&r.AppCategory, &r.AppCatID, &r.AppFlags, &r.AppSource, &r.Domain,
+			&r.DomainSource, &r.SrcMac, &r.SrcHost, &r.Country, &r.Province,
+			&r.City, &r.District, &r.ISP, &r.ASN, &r.GeoISO, &r.GeoSource,
+			&r.Pipe, &r.PipeName, &r.TTLS, &r.Pri, &r.TOS, &r.DurationMS,
+			&r.FirstSeenMS, &r.LastSeenMS, &r.BytesC2S, &r.BytesS2C, &r.PktsC2S,
+			&r.PktsS2C, &r.RTTUS, &r.ClntUS, &r.MSS, &r.RetransC2S, &r.RetransS2C,
+			&r.JA3Known, &r.TCPState, &r.Rulepack, &r.Sender); err != nil {
 			return res, err
 		}
 		res.Rows = append(res.Rows, r)

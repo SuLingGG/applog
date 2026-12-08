@@ -105,7 +105,7 @@
 
 | 参数 | 取值 |
 |---|---|
-| `dim` | `app` `domain` `peer` `dev` `port` `ifname` `country` `isp` |
+| `dim` | `app` `domain` `peer` `dev` `port` `ifname` `country` `district` `isp` |
 | `metric` | `bytes`(默认) `bytes_in` `bytes_out` `pkts` `flows` `conns` `rate` |
 | `from` `to` `sender` | 同上 |
 | `dev` | 内网 IP 精确过滤（设备详情页用） |
@@ -155,8 +155,11 @@ keyset 分页：`next_cursor` 是不透明字符串，原样回传即可。
 `GET /api/v1/dns` 参数 `from to sender dev qname qtype rcode app_id limit cursor`，
 返回 `{"rows":[...],"next_cursor":"","has_more":false}`。
 
-`GET /api/v1/traffic` 参数 `from to sender dev dst type mode policy_id limit cursor`，
-字段与 `traffic` 记录一致。
+`GET /api/v1/traffic` 参数 `from to sender dev dst flow_id type action phase mode policy_id limit cursor`。
+行对象在旧字段（`type/desc/appname/appcname`）之外，透出 appdpi schema=2 的
+`phase/hit_ts/flow_id/action/rule_desc/sched/app_name*/domain*/src_mac/src_host/district/
+geo_iso/geo_source/pipe*/duration_ms/bytes_*/pkts_*/rtt_us/mss/retrans_*/ja3_known/
+tcp_state/rulepack`；历史行缺失字段为 null 或省略。
 
 ## 设备 / 质量
 
@@ -241,8 +244,9 @@ RTT 只统计 `rtt_us>0` 的流，缺失单独计数；重传率 = 重传数 / �
 ### GET /api/v1/traffic/intel
 
 参数：`from` `to` `sender` `limit`。
-返回策略命中汇总：`total/devices/policies/dryrun`、`policy_rows`（policy_id/kind/mode/app/
-hits/devices/dsts/first/last）、`device_rows`（dev/hits/policies/dsts/first/last）。
+返回策略命中汇总：`total/total_bytes/devices/policies/dryrun/enforce/allow/deny/shape/hit/end`；
+`policy_rows` 增加 `action/rule_desc`，`device_rows` 增加 `bytes`；新增 `action_rows`（动作/类型）、
+`app_rows`（应用/分类/字节）、`region_rows`（国/省/市/区县）、`phase_rows`（hit/end）。
 
 ### GET /api/v1/anomalies
 

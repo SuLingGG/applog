@@ -172,6 +172,7 @@ type Flow struct {
 	Country     string `json:"country,omitempty"`
 	Province    string `json:"province,omitempty"`
 	City        string `json:"city,omitempty"`
+	District    string `json:"district,omitempty"`
 	ISP         string `json:"isp,omitempty"`
 	ASN         *int64 `json:"asn,omitempty"`
 	Trunc       *int   `json:"trunc,omitempty"`
@@ -194,31 +195,76 @@ type DNS struct {
 	Country     string `json:"country,omitempty"`
 	Province    string `json:"province,omitempty"`
 	City        string `json:"city,omitempty"`
+	District    string `json:"district,omitempty"`
 	ISP         string `json:"isp,omitempty"`
 	ASN         *int64 `json:"asn,omitempty"`
 	Trunc       *int   `json:"trunc,omitempty"`
 }
 
-// Traffic 是策略命中事件。
+// Traffic 是策略命中事件（appdpi traffic schema=2，hit/end 成对）。
 type Traffic struct {
 	Envelope
-	WallTime    string `json:"time,omitempty"`
-	Kind        string `json:"type,omitempty"`
-	Dev         string `json:"dev"`
-	Dst         string `json:"dst,omitempty"`
-	Sport       *int   `json:"sport,omitempty"`
-	Dport       *int   `json:"dport,omitempty"`
-	Proto       *int   `json:"proto,omitempty"`
-	AppName     string `json:"appname,omitempty"`
-	AppCName    string `json:"appcname,omitempty"`
-	PolicyID    *int   `json:"policy_id,omitempty"`
-	Description string `json:"desc,omitempty"`
-	Mode        string `json:"mode,omitempty"`
-	Country     string `json:"country,omitempty"`
-	Province    string `json:"province,omitempty"`
-	City        string `json:"city,omitempty"`
-	ISP         string `json:"isp,omitempty"`
-	ASN         *int64 `json:"asn,omitempty"`
+	Schema       *int   `json:"schema,omitempty"`
+	WallTime     string `json:"time,omitempty"`
+	Phase        string `json:"phase,omitempty"`
+	HitTS        *int64 `json:"hit_ts,omitempty"`
+	FlowID       string `json:"flow_id,omitempty"`
+	Kind         string `json:"type,omitempty"`
+	Action       string `json:"action,omitempty"`
+	Mode         string `json:"mode,omitempty"`
+	PolicyID     *int   `json:"policy_id,omitempty"`
+	RuleDesc     string `json:"rule_desc,omitempty"`
+	Sched        string `json:"sched,omitempty"`
+	Description  string `json:"desc,omitempty"`
+	Dev          string `json:"dev"`
+	Dst          string `json:"dst,omitempty"`
+	Sport        *int   `json:"sport,omitempty"`
+	Dport        *int   `json:"dport,omitempty"`
+	Proto        *int   `json:"proto,omitempty"`
+	IPVer        *int   `json:"ipver,omitempty"`
+	IfName       string `json:"ifname,omitempty"`
+	AppID        *int64 `json:"app_id,omitempty"`
+	AppName      string `json:"app_name,omitempty"`
+	AppCName     string `json:"app_name_zh,omitempty"`
+	AppCategory  string `json:"app_category,omitempty"`
+	AppCatID     *int   `json:"app_cat_id,omitempty"`
+	AppFlags     *int   `json:"app_flags,omitempty"`
+	AppSource    string `json:"app_source,omitempty"`
+	Domain       string `json:"domain,omitempty"`
+	DomainSource string `json:"domain_source,omitempty"`
+	SrcMac       string `json:"src_mac,omitempty"`
+	SrcHost      string `json:"src_host,omitempty"`
+	Country      string `json:"country,omitempty"`
+	Province     string `json:"province,omitempty"`
+	City         string `json:"city,omitempty"`
+	District     string `json:"district,omitempty"`
+	ISP          string `json:"isp,omitempty"`
+	ASN          *int64 `json:"asn,omitempty"`
+	GeoISO       string `json:"geo_iso,omitempty"`
+	GeoSource    string `json:"geo_source,omitempty"`
+	Pipe         *int   `json:"pipe,omitempty"`
+	PipeName     string `json:"pipe_name,omitempty"`
+	TTLS         *int   `json:"ttl_s,omitempty"`
+	Pri          *int   `json:"pri,omitempty"`
+	TOS          *int   `json:"tos,omitempty"`
+	DurationMS   *int64 `json:"duration_ms,omitempty"`
+	FirstSeenMS  *int64 `json:"first_seen_ms,omitempty"`
+	LastSeenMS   *int64 `json:"last_seen_ms,omitempty"`
+	BytesC2S     *int64 `json:"bytes_c2s,omitempty"`
+	BytesS2C     *int64 `json:"bytes_s2c,omitempty"`
+	PktsC2S      *int64 `json:"pkts_c2s,omitempty"`
+	PktsS2C      *int64 `json:"pkts_s2c,omitempty"`
+	RTTUS        *int   `json:"rtt_us,omitempty"`
+	ClntUS       *int   `json:"clnt_us,omitempty"`
+	MSS          *int   `json:"mss,omitempty"`
+	RetransC2S   *int   `json:"retrans_c2s,omitempty"`
+	RetransS2C   *int   `json:"retrans_s2c,omitempty"`
+	JA3Known     *int   `json:"ja3_known,omitempty"`
+	TCPState     *int   `json:"tcp_state,omitempty"`
+	Rulepack     string `json:"rulepack,omitempty"`
+	// 兼容旧 appdpi traffic body 的字段名。
+	LegacyAppName  string `json:"appname,omitempty"`
+	LegacyAppCName string `json:"appcname,omitempty"`
 }
 
 // Record 是解析后的一条记录，按 Type 只会有一个具体指针非空。
@@ -330,6 +376,15 @@ func ParseLine(line []byte) (*Record, error) {
 		}
 		if v.Dev == "" {
 			return nil, fmt.Errorf("traffic 记录缺少 dev")
+		}
+		if v.AppName == "" {
+			v.AppName = v.LegacyAppName
+		}
+		if v.AppCName == "" {
+			v.AppCName = v.LegacyAppCName
+		}
+		if v.Description == "" {
+			v.Description = v.RuleDesc
 		}
 		rec.Traffic = &v
 	default:

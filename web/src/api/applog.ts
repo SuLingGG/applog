@@ -113,7 +113,16 @@ export interface OverviewResult {
   categories: ProtocolRow[];
 }
 
-export type TopDim = "app" | "domain" | "peer" | "dev" | "port" | "ifname" | "country" | "isp";
+export type TopDim =
+  | "app"
+  | "domain"
+  | "peer"
+  | "dev"
+  | "port"
+  | "ifname"
+  | "country"
+  | "district"
+  | "isp";
 export type TopSortField =
   | "bytes_total"
   | "bytes_in"
@@ -187,6 +196,12 @@ export interface SessionRow {
   retrans_s2c?: number;
   ifname?: string;
   mac?: string;
+  country?: string;
+  province?: string;
+  city?: string;
+  district?: string;
+  isp?: string;
+  asn?: number;
   sender?: string;
 }
 
@@ -264,6 +279,12 @@ export interface DnsRow {
   app_category?: string;
   rcode?: number;
   mac?: string;
+  country?: string;
+  province?: string;
+  city?: string;
+  district?: string;
+  isp?: string;
+  asn?: number;
   sender?: string;
 }
 
@@ -295,23 +316,64 @@ export const getDNS = (params: DnsParams) =>
 export interface TrafficRow {
   id: number;
   ts: string | number;
+  schema?: number;
   time?: string;
+  phase?: string;
+  hit_ts?: number;
+  flow_id?: string;
   type?: string;
+  action?: string;
+  mode?: string;
+  policy_id?: number;
+  rule_desc?: string;
+  sched?: string;
+  desc?: string;
   dev?: string;
   dst?: string;
   sport?: number;
   dport?: number;
   proto?: number;
+  ipver?: number;
+  ifname?: string;
+  app_id?: number;
   appname?: string;
   appcname?: string;
-  policy_id?: number;
-  desc?: string;
-  mode?: string;
+  app_category?: string;
+  app_cat_id?: number;
+  app_flags?: number;
+  app_source?: string;
+  domain?: string;
+  domain_source?: string;
+  src_mac?: string;
+  src_host?: string;
   country?: string;
   province?: string;
   city?: string;
+  district?: string;
   isp?: string;
   asn?: number;
+  geo_iso?: string;
+  geo_source?: string;
+  pipe?: number;
+  pipe_name?: string;
+  ttl_s?: number;
+  pri?: number;
+  tos?: number;
+  duration_ms?: number;
+  first_seen_ms?: number;
+  last_seen_ms?: number;
+  bytes_c2s?: number;
+  bytes_s2c?: number;
+  pkts_c2s?: number;
+  pkts_s2c?: number;
+  rtt_us?: number;
+  clnt_us?: number;
+  mss?: number;
+  retrans_c2s?: number;
+  retrans_s2c?: number;
+  ja3_known?: number;
+  tcp_state?: number;
+  rulepack?: string;
   sender?: string;
 }
 
@@ -321,7 +383,10 @@ export interface TrafficParams {
   sender?: string;
   dev?: string;
   dst?: string;
+  flow_id?: string;
   type?: string;
+  action?: string;
+  phase?: string;
   mode?: string;
   policy_id?: number | string;
   limit?: number;
@@ -562,7 +627,9 @@ export const getBehavior = (params: {
 export interface TrafficPolicyRow {
   policy_id: number;
   kind: string;
+  action?: string;
   mode: string;
+  rule_desc?: string;
   app?: string;
   hits: number;
   devices: number;
@@ -571,15 +638,56 @@ export interface TrafficPolicyRow {
   last: string;
 }
 
+export interface TrafficActionRow {
+  action: string;
+  kind?: string;
+  hits: number;
+  devices: number;
+}
+
+export interface TrafficAppRow {
+  app: string;
+  category?: string;
+  hits: number;
+  bytes: number;
+}
+
+export interface TrafficRegionRow {
+  country?: string;
+  province?: string;
+  city?: string;
+  district?: string;
+  hits: number;
+}
+
 export interface TrafficIntelResult {
   from: string;
   to: string;
   total: number;
+  total_bytes: number;
   devices: number;
   policies: number;
   dryrun: number;
+  enforce: number;
+  allow: number;
+  deny: number;
+  shape: number;
+  hit: number;
+  end: number;
   policy_rows: TrafficPolicyRow[];
-  device_rows: Array<{ dev: string; hits: number; policies: number; dsts: number; first: string; last: string }>;
+  device_rows: Array<{
+    dev: string;
+    hits: number;
+    bytes: number;
+    policies: number;
+    dsts: number;
+    first: string;
+    last: string;
+  }>;
+  action_rows: TrafficActionRow[];
+  app_rows: TrafficAppRow[];
+  region_rows: TrafficRegionRow[];
+  phase_rows: Array<{ phase: string; hits: number }>;
 }
 
 export const getTrafficIntel = (params: { from: string; to: string; sender?: string; limit?: number }) =>
