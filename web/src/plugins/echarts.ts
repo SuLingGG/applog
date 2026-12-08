@@ -6,7 +6,8 @@ import {
   PieChart,
   GraphChart,
   TreemapChart,
-  HeatmapChart
+  HeatmapChart,
+  ScatterChart
 } from "echarts/charts";
 import {
   GridComponent,
@@ -32,6 +33,7 @@ use([
   GraphChart,
   TreemapChart,
   HeatmapChart,
+  ScatterChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,

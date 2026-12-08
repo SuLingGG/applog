@@ -443,3 +443,79 @@ export async function downloadExportJob(job: ExportJob): Promise<void> {
   link.remove();
   URL.revokeObjectURL(url);
 }
+
+export interface ExperienceRow {
+  key: string;
+  label: string;
+  flows: number;
+  bytes: number;
+  pkts: number;
+  rtt_p50_us: number;
+  rtt_p95_us: number;
+  clnt_p95_us: number;
+  mss_avg: number;
+  retrans_c2s: number;
+  retrans_s2c: number;
+  retrans_rate: number;
+  rtt_flows: number;
+  rtt_missing: number;
+}
+
+export interface ExperienceResult {
+  from: string;
+  to: string;
+  dim: "app" | "ifname" | "domain";
+  flows: number;
+  bytes: number;
+  pkts: number;
+  rtt_p50_us: number;
+  rtt_p95_us: number;
+  clnt_p95_us: number;
+  mss_avg: number;
+  retrans: number;
+  retrans_rate: number;
+  rtt_flows: number;
+  rows: ExperienceRow[];
+}
+
+export const getExperience = (params: {
+  from: string;
+  to: string;
+  dim?: string;
+  sender?: string;
+  limit?: number;
+}) =>
+  http.request<ExperienceResult>("get", "/api/v1/experience", {
+    params: cleanParams(params)
+  });
+
+export interface DomainIntelRow {
+  qname: string;
+  hits: number;
+  prev_hits: number;
+  delta: number;
+  change: number;
+  devices: number;
+  prev_devices: number;
+  nxdomain: number;
+  ok: number;
+  answers: number;
+  linked: number;
+}
+
+export interface DomainIntelResult {
+  from: string;
+  to: string;
+  prev_from: string;
+  rows: DomainIntelRow[];
+}
+
+export const getDNSIntel = (params: {
+  from: string;
+  to: string;
+  sender?: string;
+  limit?: number;
+}) =>
+  http.request<DomainIntelResult>("get", "/api/v1/dns/intel", {
+    params: cleanParams(params)
+  });
