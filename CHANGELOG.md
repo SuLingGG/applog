@@ -33,6 +33,11 @@
 - 基础 RBAC：`users` 表 + bcrypt；admin/viewer 两角色，viewer 只读。
 - 登录改为数据库校验并签发带角色的 token；新增改密、用户列表/创建/修改接口（仅 admin）。
 
+### 新增
+
+- `GET /metrics` 输出 Prometheus 文本指标（存活、库大小、ingest 错误数、最近接收时间、分区数）。
+- 保留期集成测试覆盖 40 天前 flow 分区 DROP 且快照分区保留；README 补指标与备份/恢复说明。
+
 ### 修复
 
 - 兼容 appdpi `c0596ca` 的 Authorization 头缺少 CRLF 的缺陷，避免启用 token 时 ingest 永久 401、spool 无法排空。

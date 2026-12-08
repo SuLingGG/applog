@@ -147,6 +147,34 @@ Top 的“峰值”就是窗口内 `rate_*_max` 的 max，“均值”由窗口�
 - 无法解析/时间超过未来 7 天的行写入 `ingest_errors`（死信），不阻塞整批；
   超过保留期的行计为 `expired`，不落库。
 - 维护任务每小时建未来分区、删过期分区与聚合；原始分区按天 DROP，不做大 DELETE。
+  `agg_1m/1h/1d` 分别保留 7/180/730 天（代码内固定，见 `PurgeOldAggregates`）。
+
+### 可观测
+
+`GET /metrics` 输出 Prometheus 文本格式（不鉴权，仅计数/分区/库大小，无业务明细）：
+
+```text
+applog_up 1
+applog_db_size_bytes 12345678
+applog_ingest_batches_total 42
+applog_ingest_errors_total 3
+applog_ingest_last_received_timestamp_seconds 1796682553
+applog_partitions{table="flow_events"} 31
+```
+
+### 备份与恢复
+
+```sh
+# 逻辑备份（建议低峰；含分区与预聚合）
+pg_dump -Fc "$APPLOG_DSN" -f applog.dump
+
+# 恢复到新库后再切 DSN；不要直接覆盖正在写入的库
+createdb applog_restore
+pg_restore -d applog_restore applog.dump
+APPLOG_DSN='postgres://.../applog_restore' ./applog -no-serve   # 只跑迁移/分区检查
+```
+
+恢复后首次启动会补建缺失分区并重新创建管理员（若 users 为空）。
 
 ## API
 
@@ -162,6 +190,7 @@ GET  /api/v1/dns                DNS keyset 分页
 GET  /api/v1/traffic            策略命中事件
 GET  /api/v1/devices            设备、能力、采样率
 GET  /api/v1/quality            接入质量（batch/丢弃/延迟）
+GET  /metrics                   Prometheus 文本指标
 GET  /healthz                   PG 健康检查
 ```
 
