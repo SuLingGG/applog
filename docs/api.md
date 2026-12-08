@@ -75,7 +75,7 @@
 
 | 参数 | 取值 |
 |---|---|
-| `dim` | `app` `domain` `peer` `dev` `port` `ifname` |
+| `dim` | `app` `domain` `peer` `dev` `port` `ifname` `country` `isp` |
 | `metric` | `bytes`(默认) `bytes_in` `bytes_out` `pkts` `flows` `conns` `rate` |
 | `from` `to` `sender` | 同上 |
 | `dev` | 内网 IP 精确过滤（设备详情页用） |
@@ -185,3 +185,25 @@ conns, in_bytes, out_bytes, in_bps, out_bps, last_ts`；缺失字段为 `null`�
 
 任务状态：`pending` → `running` → `done` / `failed`。文件目录由 `APPLOG_EXPORT_DIR` 指定
 （默认 `data/exports`）；单实例仍只允许一个导出任务，重复任务会失败并记录原因。
+
+## 分析接口（日志价值挖掘）
+
+### GET /api/v1/experience
+
+参数：`from` `to` `sender` `dim=app|ifname|domain` `limit`（默认 50）。
+返回整体与分组：`flows/bytes/pkts`、`rtt_p50_us/rtt_p95_us/clnt_p95_us`、
+`mss_avg`、`retrans_rate`、`rtt_flows/rtt_missing`。
+RTT 只统计 `rtt_us>0` 的流，缺失单独计数；重传率 = 重传数 / 包数。
+
+### GET /api/v1/dns/intel
+
+参数：`from` `to` `sender` `limit`（默认 50）。
+与上一等长窗口对比，返回 `qname,hits,prev_hits,delta,change,devices,nxdomain,ok,answers,linked`。
+`linked` 是“同一设备、DNS 应答 IP、5 分钟内出现 flow”的启发式计数，不是精确归因。
+
+### GET /api/v1/assets/behavior
+
+参数：`from` `to` `sender` `limit`。
+返回每设备 `flows/bytes/peers/domains/short_flows/new/fanout_alert`，以及
+`conflict_ips`（同 IP 多 MAC）和 `conflict_macs`（同 MAC 多 IP）。
+`first_seen` 来自 `device_assets`，用最早 ip 快照回填；fan-out 是启发式（>=20 且 > 中位数 3 倍）。

@@ -52,7 +52,9 @@ const dimOptions: Array<{ label: string; value: TopDim }> = [
   { label: "对端", value: "peer" },
   { label: "设备", value: "dev" },
   { label: "端口", value: "port" },
-  { label: "接口", value: "ifname" }
+  { label: "接口", value: "ifname" },
+  { label: "国家/地区", value: "country" },
+  { label: "运营商", value: "isp" }
 ];
 
 const metricOptions: Array<{ label: string; value: TopMetric }> = [

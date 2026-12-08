@@ -169,6 +169,11 @@ type Flow struct {
 	RetransS2C  *int   `json:"retrans_s2c,omitempty"`
 	IfName      string `json:"ifname,omitempty"`
 	Mac         string `json:"mac,omitempty"`
+	Country     string `json:"country,omitempty"`
+	Province    string `json:"province,omitempty"`
+	City        string `json:"city,omitempty"`
+	ISP         string `json:"isp,omitempty"`
+	ASN         *int64 `json:"asn,omitempty"`
 	Trunc       *int   `json:"trunc,omitempty"`
 }
 
@@ -186,6 +191,11 @@ type DNS struct {
 	AppCatID    *int   `json:"app_cat_id,omitempty"`
 	RCode       *int   `json:"rcode,omitempty"`
 	Mac         string `json:"mac,omitempty"`
+	Country     string `json:"country,omitempty"`
+	Province    string `json:"province,omitempty"`
+	City        string `json:"city,omitempty"`
+	ISP         string `json:"isp,omitempty"`
+	ASN         *int64 `json:"asn,omitempty"`
 	Trunc       *int   `json:"trunc,omitempty"`
 }
 
@@ -204,6 +214,11 @@ type Traffic struct {
 	PolicyID    *int   `json:"policy_id,omitempty"`
 	Description string `json:"desc,omitempty"`
 	Mode        string `json:"mode,omitempty"`
+	Country     string `json:"country,omitempty"`
+	Province    string `json:"province,omitempty"`
+	City        string `json:"city,omitempty"`
+	ISP         string `json:"isp,omitempty"`
+	ASN         *int64 `json:"asn,omitempty"`
 }
 
 // Record 是解析后的一条记录，按 Type 只会有一个具体指针非空。
