@@ -81,11 +81,6 @@ export type menuType = {
   redirect?: string;
 };
 
-export type themeColorsType = {
-  color: string;
-  themeColor: string;
-};
-
 export interface scrollbarDomType extends HTMLElement {
   wrap?: {
     offsetWidth: number;
