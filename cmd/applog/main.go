@@ -64,6 +64,9 @@ func main() {
 	if err := st.Migrate(ctx); err != nil {
 		log.Fatalf("迁移失败: %v", err)
 	}
+	if err := st.EnsureBootstrapAdmin(ctx, cfg.AdminUser, cfg.AdminPass); err != nil {
+		log.Fatalf("初始化管理员失败: %v", err)
+	}
 	if err := st.Maintain(ctx, time.Now().UTC()); err != nil {
 		log.Fatalf("初始化分区失败: %v", err)
 	}

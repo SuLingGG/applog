@@ -1,0 +1,57 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"testing"
+)
+
+func TestIntegrationUsersAndRoles(t *testing.T) {
+	st := testStore(t)
+	defer st.Close()
+	ctx := context.Background()
+	if _, err := st.pool.Exec(ctx, `DELETE FROM users`); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.EnsureBootstrapAdmin(ctx, "admin", "admin123"); err != nil {
+		t.Fatal(err)
+	}
+	// 二次初始化不应覆盖已存在密码。
+	if err := st.EnsureBootstrapAdmin(ctx, "admin", "other"); err != nil {
+		t.Fatal(err)
+	}
+	u, err := st.Authenticate(ctx, "admin", "admin123")
+	if err != nil || u.Role != "admin" {
+		t.Fatalf("admin 登录失败: %+v %v", u, err)
+	}
+	if _, err := st.Authenticate(ctx, "admin", "other"); !errors.Is(err, ErrInvalidPassword) {
+		t.Fatalf("错误密码应失败: %v", err)
+	}
+	viewer, err := st.CreateUser(ctx, "viewer", "viewer123", "viewer")
+	if err != nil || viewer.Role != "viewer" {
+		t.Fatalf("创建 viewer 失败: %+v %v", viewer, err)
+	}
+	if _, err := st.CreateUser(ctx, "viewer", "viewer123", "viewer"); !errors.Is(err, ErrUserExists) {
+		t.Fatalf("重复用户应冲突: %v", err)
+	}
+	if _, err := st.CreateUser(ctx, "bad", "bad123", "root"); !errors.Is(err, ErrInvalidRole) {
+		t.Fatalf("非法角色应拒绝: %v", err)
+	}
+	if err := st.ChangePassword(ctx, "viewer", "viewer123", "viewer456"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Authenticate(ctx, "viewer", "viewer456"); err != nil {
+		t.Fatalf("改密后登录失败: %v", err)
+	}
+	disabled := true
+	if _, err := st.UpdateUser(ctx, "viewer", "", &disabled, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Authenticate(ctx, "viewer", "viewer456"); !errors.Is(err, ErrUserDisabled) {
+		t.Fatalf("禁用用户应拒绝: %v", err)
+	}
+	users, err := st.ListUsers(ctx)
+	if err != nil || len(users) < 2 {
+		t.Fatalf("用户列表异常: %v %v", users, err)
+	}
+}

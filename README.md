@@ -44,7 +44,7 @@ scripts/replay.sh http://127.0.0.1:8080/v1/ingest dev-token tests/fixtures/real
 scripts/replay.sh http://127.0.0.1:8080/v1/ingest dev-token tests/fixtures/derived
 ```
 
-默认登录 `admin/admin`（`APPLOG_ADMIN_USER` / `APPLOG_ADMIN_PASSWORD` 可改）。
+默认登录 `admin/admin`。首次启动时按 `APPLOG_ADMIN_USER` / `APPLOG_ADMIN_PASSWORD` 创建管理员；之后改环境变量不会覆盖已有密码，请用改密接口或重建用户。viewer 账号只读，admin 可管理用户。
 
 开发时也可以 `cd web && pnpm dev`，Vite 会把 `/api`、`/v1` 代理到 `127.0.0.1:8080`。
 

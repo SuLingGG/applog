@@ -2,7 +2,6 @@
 package api
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -31,6 +30,7 @@ func New(cfg config.Config, st *store.Store) *Server {
 func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	mux.HandleFunc("GET /api/v1/auth/me", s.requireAuth(s.handleMe))
+	mux.HandleFunc("POST /api/v1/auth/password", s.requireAuth(s.handleChangePassword))
 	mux.HandleFunc("GET /api/v1/overview", s.requireAuth(s.handleOverview))
 	mux.HandleFunc("GET /api/v1/top", s.requireAuth(s.handleTop))
 	mux.HandleFunc("GET /api/v1/sessions", s.requireAuth(s.handleSessions))
@@ -41,6 +41,9 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/export/top", s.requireAuth(s.handleExportTop))
 	mux.HandleFunc("GET /api/v1/export/sessions", s.requireAuth(s.handleExportSessions))
 	mux.HandleFunc("GET /api/v1/export/dns", s.requireAuth(s.handleExportDNS))
+	mux.HandleFunc("GET /api/v1/users", s.requireAuth(s.requireRole("admin", s.handleListUsers)))
+	mux.HandleFunc("POST /api/v1/users", s.requireAuth(s.requireRole("admin", s.handleCreateUser)))
+	mux.HandleFunc("PATCH /api/v1/users/{username}", s.requireAuth(s.requireRole("admin", s.handleUpdateUser)))
 }
 
 // ---------------------------------------------------------------- 鉴权
@@ -52,11 +55,12 @@ func (s *Server) requireAuth(h http.HandlerFunc) http.HandlerFunc {
 			writeErr(w, http.StatusUnauthorized, "缺少 Authorization: Bearer token")
 			return
 		}
-		if _, err := verifyToken(s.cfg.JWTSecret, token); err != nil {
+		c, err := verifyToken(s.cfg.JWTSecret, token)
+		if err != nil {
 			writeErr(w, http.StatusUnauthorized, "登录已过期或 token 无效")
 			return
 		}
-		h(w, r)
+		h(w, r.WithContext(withClaims(r.Context(), c)))
 	}
 }
 
@@ -77,13 +81,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON")
 		return
 	}
-	userOK := subtle.ConstantTimeCompare([]byte(req.Username), []byte(s.cfg.AdminUser)) == 1
-	passOK := subtle.ConstantTimeCompare([]byte(req.Password), []byte(s.cfg.AdminPass)) == 1
-	if !userOK || !passOK {
+	u, err := s.st.Authenticate(r.Context(), req.Username, req.Password)
+	if err != nil {
+		// 账号不存在与密码错误返回同一句，避免枚举用户。
 		writeErr(w, http.StatusUnauthorized, "用户名或密码错误")
 		return
 	}
-	token, exp, err := signToken(s.cfg.JWTSecret, req.Username, "admin", s.cfg.TokenTTL)
+	token, exp, err := signToken(s.cfg.JWTSecret, u.Username, u.Role, s.cfg.TokenTTL)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "签发 token 失败")
 		return
@@ -91,12 +95,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"token":      token,
 		"expires_at": exp,
-		"user":       map[string]any{"username": req.Username, "role": "admin"},
+		"user":       u,
 	})
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
-	c, _ := verifyToken(s.cfg.JWTSecret, bearer(r))
+	c := claimsFrom(r)
 	writeJSON(w, http.StatusOK, map[string]any{"username": c.Sub, "role": c.Role})
 }
 
@@ -291,9 +295,6 @@ func parseRange(r *http.Request) (time.Time, time.Time, error) {
 	}
 	if from.Year() < 2000 || to.Year() > 2100 {
 		return from, to, fmt.Errorf("时间范围非法")
-	}
-	if to.Sub(from) > 30*24*time.Hour {
-		return from, to, fmt.Errorf("时间范围最长 30 天")
 	}
 	return from, to, nil
 }
