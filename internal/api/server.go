@@ -46,6 +46,9 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/users", s.requireAuth(s.requireRole("admin", s.handleCreateUser)))
 	mux.HandleFunc("PATCH /api/v1/users/{username}", s.requireAuth(s.requireRole("admin", s.handleUpdateUser)))
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
+	mux.HandleFunc("POST /api/v1/export/jobs", s.requireAuth(s.handleCreateExportJob))
+	mux.HandleFunc("GET /api/v1/export/jobs", s.requireAuth(s.handleListExportJobs))
+	mux.HandleFunc("GET /api/v1/export/jobs/{id}/download", s.requireAuth(s.handleDownloadExportJob))
 }
 
 // ---------------------------------------------------------------- 鉴权

@@ -20,6 +20,7 @@ type Config struct {
 	JWTSecret    string
 	TokenTTL     time.Duration
 	WebDir       string
+	ExportDir    string
 	MaxBodyBytes int64
 
 	RetentionFlowDays     int
@@ -37,6 +38,7 @@ func Load() (Config, error) {
 		AdminPass:             env("APPLOG_ADMIN_PASSWORD", "admin"),
 		JWTSecret:             os.Getenv("APPLOG_JWT_SECRET"),
 		WebDir:                env("APPLOG_WEB_DIR", "web/dist"),
+		ExportDir:             env("APPLOG_EXPORT_DIR", "data/exports"),
 		TokenTTL:              24 * time.Hour,
 		MaxBodyBytes:          64 << 20,
 		RetentionFlowDays:     30,

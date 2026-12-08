@@ -15,7 +15,7 @@ appdpi 没有的数据不伪造。
 | DNS 明细（域名/类型/A/RCODE/服务器/MAC） | DNS 检索全字段 | 已对齐 |
 | URL 查询（GET/POST/标题/URL） | 无数据源 | appdpi 明确不解析 URL，不做 |
 | 阻断/策略日志 | `traffic` 事件 + 策略事件页；真实 appdpi 策略命中已验证 | 已对齐 |
-| 导出 | Top/会话/DNS CSV，单并发限流 | 同步导出已对齐；后台任务/下载列表未做 |
+| 导出 | Top/会话/DNS 同步 CSV + 后台导出任务/下载页，单并发限流 | 已对齐 |
 | 报表（日/周/月）、告警、邮件/微信 | 未做 | 非 MVP；报告也列为 P2 |
 | 设备/日志源、保留策略、RBAC、数据质量 | 设备/质量页、保留期、admin/viewer | 已对齐基础能力 |
 | 设备资产（主机名/MAC/接口/在线） | `/assets` 页与 `device_assets` 表，消费 ip 快照 | 已补齐 |
@@ -39,13 +39,29 @@ appdpi 没有的数据不伪造。
 appdpi **没有发出**、因此 applog 无法消费：账号、NAT、URL、地理/运营商、通用 flow 的策略动作、
 威胁情报。需要这些字段时应先改 appdpi 契约，另立任务。
 
+## 字段展示验收
+
+| 字段组 | 现状 | 结论 |
+|---|---|---|
+| ip 资产（hostname/mac/bridge/vendor/vlan/blacklist/online/live/bps） | 资产页展示 | 用上 |
+| app_app_flags | `snapshots_1m` 存储，无产品视图消费 | 仅存储；无面板语义，不伪造用途 |
+| app_category / cat_id | Top 分类列、DNS 分类列 | 用上 |
+| domain url_live / trunc | 存储；无 URL 页面 | 仅存储；appdpi 不产出 URL 内容 |
+| flow 质量字段（rtt/clnt/mss/retrans/ifname/mac） | 会话详情 + 列表/接口维度 | 用上 |
+| flow trunc | 存储；未展示 | 仅存储；截断标记当前无处置动作 |
+| dns trunc | 存储；未展示 | 仅存储；同上 |
+| traffic wall_time | 列表 `time`/详情 | 用上 |
+| meta capabilities/types/sampling/intervals | 设备页/采样提示 | 用上 |
+
 ## 实机验证
 
 - 本机 `enp2s0` 在线抓包 40 秒：meta/ip/app/domain/peer/flow 入库，真实 MAC/网桥/速率落资产表。
+- OpenWrt 网关 `192.168.123.1`（ImmortalWrt 25.12.2 / appdpi 1.0.0）经 UCI 打开日志外发，
+  applog 收到 sender `f92cb4469ec4` 的 meta/ip/app/domain/peer/flow/dns，`status=ok`；
+  未改防火墙，block.mode 仍为 none。
 - pcap 回放补 DNS；真实策略（policy 99 + pcap）触发 traffic，`traffic_events` 有 2 条 dryrun 记录。
 - 因此 8 类记录全部由真实 appdpi 路径验证；详见 `REALLINK.md`。
 
 ## 待办
 
-1. 后台导出任务/下载列表。
-2. 报表与告警（Webhook/邮件），按报告列为 P2。
+1. 报表与告警（Webhook/邮件），按报告列为 P2。

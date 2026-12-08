@@ -72,7 +72,33 @@ appdpi 的 HTTP 外发**明确拒绝 `https://`**（`src/logx.c`：`没有 TLS �
 - policy + pcap：traffic
 - 因此 8 类均由真实 appdpi 路径验证；traffic 仅在策略命中时产生。
 
-### 在线抓包 / OpenWrt
+### OpenWrt 实机（ImmortalWrt 25.12.2 / appdpi 1.0.0）
 
-未在真实 OpenWrt 网关上跑 `--iface`，也未验证“抓包不影响转发”；当前只有 pcap 离线回放。
-这需要在目标设备上执行，属于环境依赖项。
+目标网关 `192.168.123.1`，采集口 `eth0`，appdpi 只读运行；applog 在 `192.168.123.201:18080`。
+通过 UCI 打开日志外发（原配置备份在网关 `/tmp/appdpi-log-before.txt`）：
+
+```sh
+uci set appdpi.log.ip=15
+uci set appdpi.log.app=15
+uci set appdpi.log.domain=15
+uci set appdpi.log.peer=15
+uci set appdpi.log.dns=1
+uci set appdpi.log.flow=1
+uci set appdpi.log.http=192.168.123.201:18080/v1/ingest
+uci set appdpi.log.spool=/tmp/appdpi-spool
+uci set appdpi.log.token=test-token
+uci set appdpi.log.gzip=1
+uci commit appdpi
+/etc/init.d/appdpi restart
+```
+
+重启后 applog 收到 sender `f92cb4469ec4` 的 meta/ip/app/domain/peer/flow/dns 批次，
+`ingest_batches.status=ok`；资产表有真实 MAC/网桥/当前速率，flow 有 `ifname=eth0`。
+未改动防火墙/转发规则（`block.mode=none`，仅记录不丢包）。如需恢复：
+
+```sh
+uci restore < /tmp/appdpi-log-before.txt   # 网关重启后备份会丢，可手动把 log.* 设回 0
+/etc/init.d/appdpi restart
+```
+
+traffic 未在网关上触发（没有命中记录规则）；由本机临时 policy 99 + pcap 验证。

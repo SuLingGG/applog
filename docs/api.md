@@ -171,3 +171,17 @@ conns, in_bytes, out_bytes, in_bps, out_bps, last_ts`；缺失字段为 `null`�
 - 鉴权：`Authorization: Bearer <token>`，与查询接口一致。
 - 限流：单实例同时只允许一个导出任务，重复请求返回 `429`。
 - 导出时间范围沿用查询参数；自定义区间可更早，超过行数上限时截断，不报错。
+
+
+### 后台导出任务
+
+同步导出之外，可创建后台任务，文件保存在服务端，完成后下载：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/v1/export/jobs` | `{"kind":"top|sessions|dns","params":{...}}`，参数同对应同步导出 |
+| GET | `/api/v1/export/jobs` | 最近任务，`limit` 默认 50 |
+| GET | `/api/v1/export/jobs/{id}/download` | 下载已完成文件；未完成 409，不存在 404/410 |
+
+任务状态：`pending` → `running` → `done` / `failed`。文件目录由 `APPLOG_EXPORT_DIR` 指定
+（默认 `data/exports`）；单实例仍只允许一个导出任务，重复任务会失败并记录原因。
