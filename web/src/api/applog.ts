@@ -19,6 +19,32 @@ export interface DevicesResult {
   rows: DeviceRow[];
 }
 
+/** ip 快照里的设备资产（主机名/MAC/网桥/在线状态）。 */
+export interface AssetRow {
+  sender: string;
+  dev: string;
+  hostname?: string;
+  mac?: string;
+  bridge?: string;
+  vendor?: string;
+  vlan?: number;
+  ipver?: number;
+  inblacklist?: number;
+  online_ms?: number;
+  live?: number;
+  conns?: number;
+  in_bytes?: number;
+  out_bytes?: number;
+  in_bps?: number;
+  out_bps?: number;
+  last_ts: string;
+}
+
+export const getAssets = (params: { sender?: string; search?: string; limit?: number }) =>
+  http.request<{ rows: AssetRow[] }>("get", "/api/v1/assets", {
+    params: cleanParams(params)
+  });
+
 /** 总览 KPI */
 export interface OverviewKpi {
   bytes_in?: number;
@@ -50,6 +76,7 @@ export interface TopRow {
   key: string;
   label: string;
   app_id?: number;
+  app_category?: string;
   bytes_in?: number;
   bytes_out?: number;
   bytes_total?: number;
@@ -59,6 +86,8 @@ export interface TopRow {
   conns_max?: number;
   rate_in_max?: number;
   rate_out_max?: number;
+  avg_in_bps?: number;
+  avg_out_bps?: number;
   samples?: number;
 }
 

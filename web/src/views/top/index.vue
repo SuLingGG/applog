@@ -302,6 +302,12 @@ onMounted(async () => {
           width="100"
           align="right"
         />
+        <vxe-column
+          v-if="filters.dim === 'app'"
+          field="app_category"
+          title="分类"
+          width="130"
+        />
         <vxe-column field="bytes_in" title="上行" width="120" align="right" sortable>
           <template #default="{ row }">{{ formatBytes(row.bytes_in) }}</template>
         </vxe-column>
@@ -325,6 +331,12 @@ onMounted(async () => {
         </vxe-column>
         <vxe-column field="rate_out_max" title="峰值下行速率" width="140" align="right" sortable>
           <template #default="{ row }">{{ formatRate(row.rate_out_max) }}</template>
+        </vxe-column>
+        <vxe-column field="avg_in_bps" title="平均上行速率" width="140" align="right">
+          <template #default="{ row }">{{ formatRate(row.avg_in_bps) }}</template>
+        </vxe-column>
+        <vxe-column field="avg_out_bps" title="平均下行速率" width="140" align="right">
+          <template #default="{ row }">{{ formatRate(row.avg_out_bps) }}</template>
         </vxe-column>
         <vxe-column field="samples" title="采样数" width="100" align="right" />
         <vxe-column title="操作" width="120" fixed="right" align="center">

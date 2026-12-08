@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/suling/applog/internal/model"
 )
 
 // ---------------------------------------------------------------- 通用
@@ -41,19 +42,22 @@ type TopQuery struct {
 
 // TopRow 是 Top 排名的一行。
 type TopRow struct {
-	Key        string `json:"key"`
-	Label      string `json:"label"`
-	AppID      int64  `json:"app_id,omitempty"`
-	BytesIn    *int64 `json:"bytes_in,omitempty"`
-	BytesOut   *int64 `json:"bytes_out,omitempty"`
-	BytesTotal int64  `json:"bytes_total"`
-	Pkts       int64  `json:"pkts"`
-	Flows      int64  `json:"flows"`
-	Hits       int64  `json:"hits"`
-	ConnsMax   int64  `json:"conns_max"`
-	RateInMax  int64  `json:"rate_in_max"`
-	RateOutMax int64  `json:"rate_out_max"`
-	Samples    int64  `json:"samples"`
+	Key         string `json:"key"`
+	Label       string `json:"label"`
+	AppID       int64  `json:"app_id,omitempty"`
+	AppCategory string `json:"app_category,omitempty"`
+	BytesIn     *int64 `json:"bytes_in,omitempty"`
+	BytesOut    *int64 `json:"bytes_out,omitempty"`
+	BytesTotal  int64  `json:"bytes_total"`
+	Pkts        int64  `json:"pkts"`
+	Flows       int64  `json:"flows"`
+	Hits        int64  `json:"hits"`
+	ConnsMax    int64  `json:"conns_max"`
+	RateInMax   int64  `json:"rate_in_max"`
+	RateOutMax  int64  `json:"rate_out_max"`
+	AvgInBps    int64  `json:"avg_in_bps"`
+	AvgOutBps   int64  `json:"avg_out_bps"`
+	Samples     int64  `json:"samples"`
 }
 
 // TopResult 是服务端分页结果。
@@ -181,6 +185,7 @@ func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 
 	sql := fmt.Sprintf(`SELECT %s AS key, %s AS app_id,
 			COALESCE(max(%s),'') AS label,
+			COALESCE(max(app_category),'') AS app_category,
 			COALESCE(sum(bytes_in),0), COALESCE(sum(bytes_out),0),
 			COALESCE(sum(bytes_total),0), COALESCE(sum(pkts),0), COALESCE(sum(flows),0),
 			COALESCE(sum(hits),0), COALESCE(max(conns_max),0),
@@ -201,14 +206,19 @@ func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 	}
 	defer rows.Close()
 	out := TopResult{Page: q.Page, Limit: q.Limit, Rows: []TopRow{}}
+	windowSec := q.To.Sub(q.From).Seconds()
 	for rows.Next() {
 		var r TopRow
 		var appID int64
 		var key string
-		if err := rows.Scan(&key, &appID, &r.Label, &r.BytesIn, &r.BytesOut, &r.BytesTotal,
+		if err := rows.Scan(&key, &appID, &r.Label, &r.AppCategory, &r.BytesIn, &r.BytesOut, &r.BytesTotal,
 			&r.Pkts, &r.Flows, &r.Hits, &r.ConnsMax, &r.RateInMax, &r.RateOutMax,
 			&r.Samples, &out.Total); err != nil {
 			return out, err
+		}
+		if windowSec > 0 {
+			r.AvgInBps = int64(float64(model.Deref(r.BytesIn)) * 8 / windowSec)
+			r.AvgOutBps = int64(float64(model.Deref(r.BytesOut)) * 8 / windowSec)
 		}
 		r.Key = key
 		if conf.keyIsID {
@@ -914,4 +924,65 @@ func (s *Store) Quality(ctx context.Context, from, to time.Time) (Quality, error
 		q.RecentErrors = append(q.RecentErrors, e)
 	}
 	return q, erows.Err()
+}
+
+// AssetRow 是 ip 快照里最新的设备资产状态。
+type AssetRow struct {
+	Sender      string    `json:"sender"`
+	Dev         string    `json:"dev"`
+	Hostname    string    `json:"hostname,omitempty"`
+	Mac         string    `json:"mac,omitempty"`
+	Bridge      string    `json:"bridge,omitempty"`
+	Vendor      string    `json:"vendor,omitempty"`
+	VLAN        *int      `json:"vlan,omitempty"`
+	IPVer       *int      `json:"ipver,omitempty"`
+	InBlacklist *int      `json:"inblacklist,omitempty"`
+	OnlineMs    *int64    `json:"online_ms,omitempty"`
+	Live        *int      `json:"live,omitempty"`
+	Conns       *int64    `json:"conns,omitempty"`
+	InBytes     *int64    `json:"in_bytes,omitempty"`
+	OutBytes    *int64    `json:"out_bytes,omitempty"`
+	InBps       *int64    `json:"in_bps,omitempty"`
+	OutBps      *int64    `json:"out_bps,omitempty"`
+	LastTS      time.Time `json:"last_ts"`
+}
+
+// Assets 返回设备资产列表；search 匹配 IP/主机名/MAC。
+func (s *Store) Assets(ctx context.Context, sender, search string, limit int) ([]AssetRow, error) {
+	if limit <= 0 || limit > 2000 {
+		limit = 500
+	}
+	args := []any{}
+	conds := []string{"1=1"}
+	if sender != "" {
+		args = append(args, sender)
+		conds = append(conds, fmt.Sprintf("sender=$%d", len(args)))
+	}
+	if search != "" {
+		args = append(args, "%"+search+"%")
+		n := len(args)
+		conds = append(conds, fmt.Sprintf("(dev ILIKE $%d OR hostname ILIKE $%d OR mac ILIKE $%d)", n, n, n))
+	}
+	args = append(args, limit)
+	sql := `SELECT sender, dev, COALESCE(hostname,''), COALESCE(mac,''), COALESCE(bridge,''),
+			COALESCE(vendor,''), vlan, ipver, inblacklist, online_ms, live, conns,
+			in_bytes, out_bytes, in_bps, out_bps, last_ts
+		FROM device_assets WHERE ` + strings.Join(conds, " AND ") +
+		fmt.Sprintf(" ORDER BY last_ts DESC LIMIT $%d", len(args))
+	rows, err := s.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AssetRow{}
+	for rows.Next() {
+		var a AssetRow
+		if err := rows.Scan(&a.Sender, &a.Dev, &a.Hostname, &a.Mac, &a.Bridge, &a.Vendor,
+			&a.VLAN, &a.IPVer, &a.InBlacklist, &a.OnlineMs, &a.Live, &a.Conns,
+			&a.InBytes, &a.OutBytes, &a.InBps, &a.OutBps, &a.LastTS); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
