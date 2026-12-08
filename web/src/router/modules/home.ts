@@ -76,6 +76,15 @@ export default {
       }
     },
     {
+      path: "/behavior",
+      name: "Behavior",
+      component: () => import("@/views/behavior/index.vue"),
+      meta: {
+        title: "设备行为",
+        icon: "ep/cpu"
+      }
+    },
+    {
       path: "/devices",
       name: "Devices",
       component: () => import("@/views/devices/index.vue"),
