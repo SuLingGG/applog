@@ -411,6 +411,61 @@ body[layout="vertical"] .app-wrapper:not(.hideSidebar) {
   box-shadow: none !important;
 }
 
+.theme-mode-group {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  padding: 2px;
+  background: var(--app-card-soft);
+  border-radius: 8px;
+}
+
+.theme-mode-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  color: var(--app-text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.theme-mode-button:hover {
+  color: var(--app-text);
+  background: var(--app-card);
+}
+
+.theme-mode-button.active {
+  color: var(--app-primary);
+  background: var(--app-card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+
+/* 所有列表页共用：卡片撑满剩余高度，表体才能拿到真实高度 */
+.table-card {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.table-card > .el-card__body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+.table-card .table-fill {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+}
+
 .fixed-header .navbar .breadcrumb-container {
   display: none !important;
 }

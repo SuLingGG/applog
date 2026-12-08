@@ -4,6 +4,7 @@
 |---|---|
 | [`../README.md`](../README.md) | 安装、启动、配置、数据模型、运维、已知边界 |
 | [`SCHEDULE.md`](SCHEDULE.md) | 第一轮收尾排期（S1-S8）、门禁、风险与后置项 |
+| [`ADMIN-SCHEDULE.md`](ADMIN-SCHEDULE.md) | 后台管理排期：入口、P0 用户/概览/数据源/任务、P1 存储/审计/令牌 |
 | [`PLAN.md`](PLAN.md) | 第一轮范围、目录结构、schema/API/页面计划 |
 | [`api.md`](api.md) | `/api/v1/*` 与 `/v1/ingest` 的 HTTP 契约 |
 | [`DESIGN.md`](DESIGN.md) | 前端设计规范：色彩/间距、卡片、表格、图例、弹窗、页面映射 |
