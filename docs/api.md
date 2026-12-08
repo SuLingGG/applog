@@ -52,6 +52,21 @@
 
 返回 `{"reports":[...],"exports":[...]}`，包含所有用户的报表与导出任务；仅 admin。
 
+### GET /api/v1/admin/storage
+
+返回 `db_size_bytes`、`partitions`、`tables[{table,partitions,oldest,newest}]`、
+`ingest_errors`、`retention{flow_days,snapshot_days}`。分区日期取自分区名，不扫数据。
+
+### POST /api/v1/admin/maintenance
+
+执行分区补齐、过期分区删除与 30 天前死信清理；单实例互斥，重复请求 `409`。
+会写审计 `maintenance`。
+
+### GET /api/v1/admin/audit?action=&limit=
+
+返回 `rows[{id,ts,username,action,target,ip,result,detail}]`，最多 200 条；
+记录登录、用户变更、报表创建/删除与维护。不记录密码/token。
+
 ## 总览
 
 ### GET /api/v1/overview?from=&to=&sender=&dev=

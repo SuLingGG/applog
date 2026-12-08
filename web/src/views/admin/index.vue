@@ -4,6 +4,8 @@ import AdminOverview from "./components/AdminOverview.vue";
 import AdminUsers from "./components/AdminUsers.vue";
 import AdminSources from "./components/AdminSources.vue";
 import AdminJobs from "./components/AdminJobs.vue";
+import AdminStorage from "./components/AdminStorage.vue";
+import AdminAudit from "./components/AdminAudit.vue";
 
 defineOptions({ name: "Admin" });
 
@@ -31,6 +33,12 @@ const tab = ref("overview");
       </el-tab-pane>
       <el-tab-pane lazy label="任务中心" name="jobs">
         <AdminJobs />
+      </el-tab-pane>
+      <el-tab-pane lazy label="存储与保留" name="storage">
+        <AdminStorage />
+      </el-tab-pane>
+      <el-tab-pane lazy label="审计日志" name="audit">
+        <AdminAudit />
       </el-tab-pane>
     </el-tabs>
   </div>

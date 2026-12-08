@@ -61,3 +61,37 @@ export const updateUser = (
   http.request<AdminUser>("patch", `/api/v1/users/${encodeURIComponent(username)}`, {
     data
   });
+
+
+export interface AdminStorage {
+  db_size_bytes: number;
+  partitions: Record<string, number>;
+  tables: Array<{
+    table: string;
+    partitions: number;
+    oldest?: string;
+    newest?: string;
+  }>;
+  ingest_errors: number;
+  retention: { flow_days: number; snapshot_days: number };
+}
+
+export interface AdminAudit {
+  id: number;
+  ts: string;
+  username: string;
+  action: string;
+  target?: string;
+  ip?: string;
+  result: string;
+  detail?: string;
+}
+
+export const getAdminStorage = () =>
+  http.request<AdminStorage>("get", "/api/v1/admin/storage");
+
+export const runMaintenance = () =>
+  http.request<{ ok: boolean; ran_at: string }>("post", "/api/v1/admin/maintenance");
+
+export const getAdminAudit = (params: { action?: string; limit?: number } = {}) =>
+  http.request<{ rows: AdminAudit[] }>("get", "/api/v1/admin/audit", { params });

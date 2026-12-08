@@ -52,6 +52,7 @@ func (s *Server) handleCreateReport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "创建报表任务失败")
 		return
 	}
+	s.audit(r, "report_create", item.Name, "ok", "")
 	writeJSON(w, http.StatusCreated, item)
 }
 
@@ -66,6 +67,7 @@ func (s *Server) handleDeleteReport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, status, "删除报表任务失败")
 		return
 	}
+	s.audit(r, "report_delete", strconv.FormatInt(id, 10), "ok", "")
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

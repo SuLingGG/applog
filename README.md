@@ -193,6 +193,9 @@ GET  /api/v1/assets             ip 快照设备资产（主机名/MAC/网桥/在
 GET  /api/v1/quality            接入质量（batch/丢弃/延迟）
 GET  /api/v1/admin/status       后台概览（admin）
 GET  /api/v1/admin/jobs         全部报表/导出任务（admin）
+GET  /api/v1/admin/storage      分区/保留/死信（admin）
+POST /api/v1/admin/maintenance  手动维护（admin）
+GET  /api/v1/admin/audit        管理操作审计（admin）
 GET  /metrics                   Prometheus 文本指标
 GET  /healthz                   PG 健康检查
 ```
