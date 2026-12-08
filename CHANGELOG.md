@@ -42,6 +42,12 @@
 
 - 增加 30 天/百万级 flow 压测脚本与性能基线：Top 30d p95 2ms、会话 7d p95 1ms、总览 30d p95 9ms；查询计划走分区索引，无全表扫。
 
+### 测试
+
+- 真实 appdpi（`c0596ca`）pcap 回放接入 applog：flow/dns/meta 入库；停 applog 产生 spool，
+  恢复后补发并清空；`--log-flow-sample 2` 的采样声明落库。TLS 段因 appdpi 不支持 https、
+  本机无 nginx 未验证，见 `docs/REALLINK.md`。
+
 ### 修复
 
 - 兼容 appdpi `c0596ca` 的 Authorization 头缺少 CRLF 的缺陷，避免启用 token 时 ingest 永久 401、spool 无法排空。
