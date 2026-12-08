@@ -210,6 +210,8 @@ GET  /healthz                   PG 健康检查
 | `APPLOG_RETENTION_FLOW_DAYS` | `30` | 事件保留天数 |
 | `APPLOG_RETENTION_SNAPSHOT_DAYS` | `365` | 快照保留天数 |
 
+分析能力与边界见 [`docs/ANALYTICS.md`](docs/ANALYTICS.md)，appdpi 字段需求见 [`docs/APPDI-CHANGES.md`](docs/APPDI-CHANGES.md)。
+
 Panalog 对齐清单见 [`docs/PANALOG-GAP.md`](docs/PANALOG-GAP.md)。
 
 性能基线与压测脚本见 [`docs/PERF.md`](docs/PERF.md)（`scripts/loadgen.sh`）。
