@@ -44,9 +44,9 @@
 
 ### 测试
 
-- 真实 appdpi（`c0596ca`）pcap 回放接入 applog：flow/dns/meta 入库；停 applog 产生 spool，
-  恢复后补发并清空；`--log-flow-sample 2` 的采样声明落库。TLS 段因 appdpi 不支持 https、
-  本机无 nginx 未验证，见 `docs/REALLINK.md`。
+- 真实 appdpi（`c0596ca`）pcap 回放经 nginx 明文反代接入 applog：flow/dns/meta 入库；
+  停 applog 产生 spool，恢复后补发并清空；`--log-flow-sample 2` 的采样声明落库。
+  TLS 段按确认的 B 方案不做，见 `docs/REALLINK.md`。
 
 ### 修复
 

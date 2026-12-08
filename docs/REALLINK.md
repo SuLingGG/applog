@@ -25,7 +25,22 @@ cd /path/to/panabit-appdpi
 
 结论：appdpi 的 spool 在 applog 不可用时保留，恢复后补发；applog 只在事务提交后返回 2xx。
 
-### 3. 采样标注
+### 3. nginx 反向代理链路
+
+本机 nginx 1.30.8，`127.0.0.1:18081` 明文反代 `127.0.0.1:18080`：
+
+```nginx
+server {
+    listen 127.0.0.1:18081;
+    client_max_body_size 64m;
+    location / { proxy_pass http://127.0.0.1:18080; proxy_request_buffering off; }
+}
+```
+
+appdpi 改为 `--log-http 127.0.0.1:18081/v1/ingest`：批次 `ok`，flow/dns 入库。
+再次停 applog（nginx 保持运行）：appdpi 在 spool 留下 3 个 ndjson；重启后补发清空。
+
+### 4. 采样标注
 
 ```sh
 ./appdpi capture ... --log-flow 1 --log-flow-sample 2
@@ -38,15 +53,11 @@ cd /path/to/panabit-appdpi
 
 ### TLS 终止
 
-appdpi 的 HTTP 外发**明确拒绝 `https://`**（`src/logx.c`：`没有 TLS 依赖，明确拒绝而不是明文发`），
-且本机没有 nginx。因此“appdpi→nginx TLS→applog”不能在不改 appdpi（任务约束禁止）的前提下
-直接完成。可选部署：
+appdpi 的 HTTP 外发**明确拒绝 `https://`**（`src/logx.c`：`没有 TLS 依赖，明确拒绝而不是明文发`）。
+经确认采用 **B：可信内网 nginx 明文反代**，不加密 appdpi→nginx 段；appdpi 契约不变。
+若后续需要跨公网，应在本机加 stunnel 或在 nginx 前加 TLS 客户端，而不是给 appdpi 加依赖。
 
-- **A（推荐，零改 appdpi）**：appdpi → 本机 stunnel（TLS 客户端）→ nginx `:443` TLS → applog；
-- **B**：appdpi → nginx `:80`（仅可信内网/隧道）→ applog；
-- **C**：给 appdpi 加 TLS 依赖（会改变 appdpi 契约，需另行决策）。
-
-本轮没有 stunnel/nginx，TLS 段未验证。
+本轮验证的是明文链路；TLS 段按 B 明确不做。
 
 ### 在线抓包 / OpenWrt
 

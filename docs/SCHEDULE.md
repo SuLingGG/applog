@@ -39,7 +39,7 @@
 | **S4 基础 RBAC** | 0.5 天 | `users` 表 + bcrypt；admin/viewer 两角色；viewer 只读；登录/改密；token 带角色 | ✅ 已完成：DB 登录/改密、admin 用户管理；viewer 查询/导出 200、写接口 403；测试覆盖 401/403 | S2 |
 | **S5 可观测与保留期** | 0.5 天 | `/metrics`（ingest 计数、延迟、队列、分区数）；接入质量页数据对齐；保留期 DROP 分区测试；备份/恢复文档 | ✅ 已完成：`/metrics` 可抓取；保留期集成测试删除旧 flow 分区并保留快照；README 补指标/备份恢复 | S2 |
 | **S6 性能与负载** | 0.5 天 | 生成 30 天、百万级会话数据；跑 Top/会话/总览 P95；补索引/查询计划；记录基线 | ✅ 已完成：102 万行 flow，Top 30d p95 2ms、会话 7d p95 1ms、总览 30d p95 9ms；计划走分区索引，见 docs/PERF.md | S2/S3 |
-| **S7 真实链路** | 0.5 天 | appdpi（开发机或 OpenWrt，只读不改配置优先）→ nginx TLS → applog；断网/恢复；采样 >1 | 真实 spool 补发、幂等、采样标注；不影响 OpenWrt 正常转发 | S5 |
+| **S7 真实链路** | 0.5 天 | appdpi（开发机或 OpenWrt，只读不改配置优先）→ nginx → applog；断网/恢复；采样 >1 | ✅ 已完成（B 方案）：真实 appdpi pcap + nginx 明文反代，spool 补发/采样标注验证；TLS 按 B 不做，OpenWrt 在线抓包留目标环境 | S5 |
 | **S8 收尾发布** | 0.5 天 | 文档/CHANGELOG/AGENTS 配置面同步；版本号；Release note | `go test`/`pnpm build`/compose build 全绿；打 tag `v0.2.0` | 全部 |
 
 **合计约 4.5 天**（单人；不含等待设备窗口）。
