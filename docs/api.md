@@ -63,6 +63,8 @@
 | `search` | 名称/IP 模糊过滤 |
 | `page` | 1 起，默认 1 |
 | `limit` | 默认 20，最大 200 |
+| `sort` | `bytes_total` `bytes_in` `bytes_out` `pkts` `flows` `conns_max` `rate_in_max` `rate_out_max` `samples`；缺省按 `metric` |
+| `order` | `asc` / `desc`（默认 desc） |
 
 ```json
 {"total": 2, "page": 1, "limit": 20,
@@ -130,3 +132,17 @@ keyset 分页：`next_cursor` 是不透明字符串，原样回传即可。
 - 只在事务提交后返回 `200`；数据库失败返回 `500`，appdpi 会保留 spool 重试。
 - 同 `(sender, boot, t, seq)` 重复投递返回 200，`duplicates` 增加，不重复计数。
 - 解析失败/超保留期的行进入 `ingest_errors` 或计为 `expired`，不阻塞整批。
+
+
+### 导出（CSV）
+
+| 端点 | 行数上限 | 说明 |
+|---|---|---|
+| `GET /api/v1/export/top` | 10000 | 参数同 `/api/v1/top`（含 `sort`/`order`），导出全部匹配行 |
+| `GET /api/v1/export/sessions` | 100000 | 参数同 `/api/v1/sessions`，忽略 `cursor`，按 `ts desc` 导出 |
+| `GET /api/v1/export/dns` | 100000 | 参数同 `/api/v1/dns`，忽略 `cursor`，按 `ts desc` 导出 |
+
+- 响应：`text/csv; charset=utf-8`，带 UTF-8 BOM，`Content-Disposition: attachment`。
+- 鉴权：`Authorization: Bearer <token>`，与查询接口一致。
+- 限流：单实例同时只允许一个导出任务，重复请求返回 `429`。
+- 导出时间范围沿用查询参数，最长 30 天；超过行数上限时截断，不报错。

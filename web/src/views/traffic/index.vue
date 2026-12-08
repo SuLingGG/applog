@@ -137,26 +137,27 @@ onMounted(async () => {
           height="100%"
           size="medium"
           :row-config="{ isHover: true, isCurrent: true }"
+          :sort-config="{ trigger: 'cell' }"
           empty-text="暂无策略事件（策略/阻断日志未产生或未开启）"
         >
-          <vxe-column field="ts" title="时间" width="170">
+          <vxe-column field="ts" title="时间" width="170" sortable>
             <template #default="{ row }">{{ formatTimestamp(row.ts) }}</template>
           </vxe-column>
-          <vxe-column field="dev" title="内网 IP" width="140" />
-          <vxe-column field="dst" title="目的" min-width="150" />
+          <vxe-column field="dev" title="内网 IP" width="140"  sortable />
+          <vxe-column field="dst" title="目的" min-width="150"  sortable />
           <vxe-column title="协议/端口" width="150">
             <template #default="{ row }">
               {{ protoLabel(row.proto) }} · {{ row.sport ?? "-" }}→{{ row.dport ?? "-" }}
             </template>
           </vxe-column>
-          <vxe-column field="app" title="应用" min-width="160">
+          <vxe-column field="app" title="应用" min-width="160" sortable>
             <template #default="{ row }">{{ appLabel(row) }}</template>
           </vxe-column>
-          <vxe-column field="type" title="事件类型" width="120" />
-          <vxe-column field="policy_id" title="策略 ID" width="100" />
-          <vxe-column field="mode" title="模式" width="100" />
-          <vxe-column field="desc" title="说明" min-width="220" />
-          <vxe-column field="sender" title="Sender" width="140" />
+          <vxe-column field="type" title="事件类型" width="120"  sortable />
+          <vxe-column field="policy_id" title="策略 ID" width="100"  sortable />
+          <vxe-column field="mode" title="模式" width="100"  sortable />
+          <vxe-column field="desc" title="说明" min-width="220"  sortable />
+          <vxe-column field="sender" title="Sender" width="140"  sortable />
           <vxe-column title="操作" width="80" fixed="right" align="center">
             <template #default="{ row }">
               <el-button link type="primary" @click.stop="openDetail(row)">详情</el-button>

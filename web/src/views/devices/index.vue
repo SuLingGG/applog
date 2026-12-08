@@ -3,7 +3,13 @@ import { computed, onMounted, reactive, ref } from "vue";
 import AppPager from "@/components/AppPager/index.vue";
 import { useRouter } from "vue-router";
 import QueryForm from "@/components/QueryForm/index.vue";
-import { getDevices, getTop, type DeviceRow, type TopRow } from "@/api/applog";
+import {
+  getDevices,
+  getTop,
+  type DeviceRow,
+  type TopRow,
+  type TopSortField
+} from "@/api/applog";
 import { formatBytes, formatNumber, formatRate, presetRange } from "@/utils/time";
 
 defineOptions({ name: "Devices" });
@@ -21,6 +27,8 @@ const filters = reactive({
   sender: "",
   search: ""
 });
+const sortField = ref<TopSortField | "">("");
+const sortOrder = ref<"asc" | "desc">("desc");
 
 const senders = computed(() =>
   devices.value.map(item => ({ label: item.sender, value: item.sender }))
@@ -46,7 +54,9 @@ async function load() {
       sender: filters.sender,
       search: filters.search,
       page: page.value,
-      limit: pageSize.value
+      limit: pageSize.value,
+      sort: sortField.value || undefined,
+      order: sortField.value ? sortOrder.value : undefined
     });
     rows.value = res?.rows ?? [];
     total.value = Number(res?.total ?? 0);
@@ -73,6 +83,17 @@ function handleReset(payload: { from: string; to: string }) {
   filters.sender = "";
   filters.search = "";
   search();
+}
+
+function handleSortChange(payload: { field?: string; order?: string | null }) {
+  if (!payload?.order || !payload.field) {
+    sortField.value = "";
+  } else {
+    sortField.value = payload.field as TopSortField;
+    sortOrder.value = payload.order === "asc" ? "asc" : "desc";
+  }
+  page.value = 1;
+  void load();
 }
 
 function handlePageChange(payload: { currentPage: number; pageSize: number }) {
@@ -114,29 +135,31 @@ onMounted(async () => {
           height="100%"
           size="medium"
           :row-config="{ isHover: true, isCurrent: true }"
+          :sort-config="{ trigger: 'cell', remote: true }"
           empty-text="暂无设备流量（检查 ip 快照日志是否开启）"
+          @sort-change="handleSortChange"
           @cell-click="params => openDetail(params.row)"
         >
           <vxe-column field="key" title="内网 IP" min-width="180" />
-          <vxe-column field="bytes_total" title="总流量" align="right" width="130">
+          <vxe-column field="bytes_total" title="总流量" align="right" width="130" sortable>
             <template #default="{ row }">{{ formatBytes(row.bytes_total) }}</template>
           </vxe-column>
-          <vxe-column field="bytes_in" title="上行" align="right" width="130">
+          <vxe-column field="bytes_in" title="上行" align="right" width="130" sortable>
             <template #default="{ row }">{{ formatBytes(row.bytes_in) }}</template>
           </vxe-column>
-          <vxe-column field="bytes_out" title="下行" align="right" width="130">
+          <vxe-column field="bytes_out" title="下行" align="right" width="130" sortable>
             <template #default="{ row }">{{ formatBytes(row.bytes_out) }}</template>
           </vxe-column>
-          <vxe-column field="pkts" title="包数" align="right" width="100">
+          <vxe-column field="pkts" title="包数" align="right" width="100" sortable>
             <template #default="{ row }">{{ formatNumber(row.pkts) }}</template>
           </vxe-column>
-          <vxe-column field="rate_in_max" title="峰值上行" align="right" width="120">
+          <vxe-column field="rate_in_max" title="峰值上行" align="right" width="120" sortable>
             <template #default="{ row }">{{ formatRate(row.rate_in_max) }}</template>
           </vxe-column>
-          <vxe-column field="rate_out_max" title="峰值下行" align="right" width="120">
+          <vxe-column field="rate_out_max" title="峰值下行" align="right" width="120" sortable>
             <template #default="{ row }">{{ formatRate(row.rate_out_max) }}</template>
           </vxe-column>
-          <vxe-column field="conns_max" title="连接数" align="right" width="100">
+          <vxe-column field="conns_max" title="连接数" align="right" width="100" sortable>
             <template #default="{ row }">{{ formatNumber(row.conns_max) }}</template>
           </vxe-column>
           <vxe-column title="操作" width="90" fixed="right" align="center">

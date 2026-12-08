@@ -38,6 +38,9 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/traffic", s.requireAuth(s.handleTraffic))
 	mux.HandleFunc("GET /api/v1/devices", s.requireAuth(s.handleDevices))
 	mux.HandleFunc("GET /api/v1/quality", s.requireAuth(s.handleQuality))
+	mux.HandleFunc("GET /api/v1/export/top", s.requireAuth(s.handleExportTop))
+	mux.HandleFunc("GET /api/v1/export/sessions", s.requireAuth(s.handleExportSessions))
+	mux.HandleFunc("GET /api/v1/export/dns", s.requireAuth(s.handleExportDNS))
 }
 
 // ---------------------------------------------------------------- 鉴权
@@ -133,6 +136,7 @@ func (s *Server) handleTop(w http.ResponseWriter, r *http.Request) {
 	out, err := s.st.Top(r.Context(), store.TopQuery{
 		Dim: dim, Metric: metric, From: from, To: to,
 		Sender: qstr(r, "sender"), Dev: qstr(r, "dev"), Search: qstr(r, "search"),
+		Sort: qstr(r, "sort"), Order: qstr(r, "order"),
 		Page: page, Limit: limit,
 	})
 	if err != nil {
@@ -287,6 +291,9 @@ func parseRange(r *http.Request) (time.Time, time.Time, error) {
 	}
 	if from.Year() < 2000 || to.Year() > 2100 {
 		return from, to, fmt.Errorf("时间范围非法")
+	}
+	if to.Sub(from) > 30*24*time.Hour {
+		return from, to, fmt.Errorf("时间范围最长 30 天")
 	}
 	return from, to, nil
 }

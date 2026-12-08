@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import QueryForm from "@/components/QueryForm/index.vue";
 import AppPager from "@/components/AppPager/index.vue";
 import {
+  exportCSV,
   getDevices,
   getSessions,
   type DeviceRow,
@@ -34,6 +35,7 @@ const initialRange =
   initialFrom && initialTo ? { from: initialFrom, to: initialTo } : undefined;
 
 const loading = ref(false);
+const exporting = ref(false);
 const devices = ref<DeviceRow[]>([]);
 const rows = ref<SessionRow[]>([]);
 const range = ref(initialRange ?? presetRange("24h"));
@@ -170,6 +172,16 @@ function handleSearch(payload: { from: string; to: string }) {
   resetAndLoad();
 }
 
+async function exportRows() {
+  exporting.value = true;
+  try {
+    const { limit: _limit, cursor: _cursor, ...params } = buildParams();
+    await exportCSV("/api/v1/export/sessions", params);
+  } finally {
+    exporting.value = false;
+  }
+}
+
 function handleReset(payload: { from: string; to: string }) {
   range.value = { ...payload };
   filters.sender = "";
@@ -289,6 +301,9 @@ onMounted(async () => {
           placeholder="min_bytes"
         />
       </el-form-item>
+      <el-form-item>
+        <el-button :loading="exporting" @click="exportRows">导出 CSV</el-button>
+      </el-form-item>
     </QueryForm>
 
     <el-card shadow="never" class="table-card">
@@ -301,37 +316,38 @@ onMounted(async () => {
         height="100%"
         size="medium"
         :row-config="{ isHover: true, isCurrent: true }"
+          :sort-config="{ trigger: 'cell' }"
         empty-text="暂无会话数据"
       >
-        <vxe-column field="ts" title="开始时间" width="170">
+        <vxe-column field="ts" title="开始时间" width="170" sortable>
           <template #default="{ row }">{{ formatTimestamp(row.ts) }}</template>
         </vxe-column>
-        <vxe-column field="dev" title="内网 IP" width="140" />
-        <vxe-column field="peer" title="对端 IP" width="140" />
-        <vxe-column field="app_name_zh" title="应用" min-width="160">
+        <vxe-column field="dev" title="内网 IP" width="140"  sortable />
+        <vxe-column field="peer" title="对端 IP" width="140"  sortable />
+        <vxe-column field="app_name_zh" title="应用" min-width="160" sortable>
           <template #default="{ row }">
             <span>{{ appLabel(row) }}</span>
             <span v-if="row.app_id" class="muted">（{{ row.app_id }}）</span>
           </template>
         </vxe-column>
-        <vxe-column field="domain" title="域名" min-width="170" />
-        <vxe-column field="proto" title="协议/端口" width="150">
+        <vxe-column field="domain" title="域名" min-width="170"  sortable />
+        <vxe-column field="proto" title="协议/端口" width="150" sortable>
           <template #default="{ row }">
             {{ protocolLabel(row.proto) }} · {{ row.sport ?? "-" }}→{{ row.dport ?? "-" }}
           </template>
         </vxe-column>
-        <vxe-column field="bytes_total" title="总字节" width="120" align="right">
+        <vxe-column field="bytes_total" title="总字节" width="120" align="right" sortable>
           <template #default="{ row }">{{ formatBytes(row.bytes_total) }}</template>
         </vxe-column>
-        <vxe-column field="dur_ms" title="用时" width="110" align="right">
+        <vxe-column field="dur_ms" title="用时" width="110" align="right" sortable>
           <template #default="{ row }">{{ formatDuration(row.dur_ms) }}</template>
         </vxe-column>
-        <vxe-column field="tcp_state" title="TCP 状态" width="130">
+        <vxe-column field="tcp_state" title="TCP 状态" width="130" sortable>
           <template #default="{ row }">
             {{ row.proto === 6 ? tcpStateLabel(row.tcp_state) : "-" }}
           </template>
         </vxe-column>
-        <vxe-column field="sender" title="Sender" min-width="150" />
+        <vxe-column field="sender" title="Sender" min-width="150"  sortable />
         <vxe-column title="操作" width="90" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" @click.stop="openDetail(row)">
