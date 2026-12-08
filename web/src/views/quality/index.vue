@@ -141,7 +141,7 @@ onMounted(load);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 0;
 }
 
 .kpi-label {
@@ -168,7 +168,7 @@ onMounted(load);
 
 .panel {
   margin-bottom: 0;
-  border-radius: 12px;
+  border-radius: var(--rp-radius-card);
 }
 
 .panel-title {

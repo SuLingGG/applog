@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { useRoute } from "vue-router";
 import QueryForm from "@/components/QueryForm/index.vue";
+import PageInsight, { type InsightItem } from "@/components/PageInsight/index.vue";
 import AppPager from "@/components/AppPager/index.vue";
 import {
   createExportJob,
@@ -70,6 +71,63 @@ const senders = computed(() =>
     value: item.sender
   }))
 );
+
+const pageInsights = computed<InsightItem[]>(() => {
+  const list = rows.value;
+  const bytes = list.reduce((sum, row) => sum + Number(row.bytes_total ?? 0), 0);
+  const durations = list
+    .map(row => Number(row.dur_ms ?? 0))
+    .filter(value => value > 0)
+    .sort((a, b) => b - a);
+  const avgDuration = durations.length
+    ? durations.reduce((sum, value) => sum + value, 0) / durations.length
+    : 0;
+  const protocols = [
+    { label: "TCP", value: list.filter(row => row.proto === 6).length, color: "var(--rp-c1)" },
+    { label: "UDP", value: list.filter(row => row.proto === 17).length, color: "var(--rp-c2)" },
+    { label: "ICMP", value: list.filter(row => row.proto === 1).length, color: "var(--rp-c4)" },
+    {
+      label: "其他",
+      value: list.filter(row => ![1, 6, 17].includes(Number(row.proto))).length,
+      color: "var(--rp-c3)"
+    }
+  ].filter(item => item.value > 0);
+  const appTotals = new Map<string, number>();
+  list.forEach(row => {
+    const key = appLabel(row);
+    appTotals.set(key, (appTotals.get(key) ?? 0) + Number(row.bytes_total ?? 0));
+  });
+  const topApp = [...appTotals.entries()].sort((a, b) => b[1] - a[1])[0];
+  return [
+    {
+      label: "当前页流量",
+      value: formatBytes(bytes),
+      hint: `${formatNumber(list.length)} 条会话`,
+      color: "var(--rp-c1)"
+    },
+    {
+      label: "平均会话时长",
+      value: formatDuration(avgDuration),
+      hint: durations.length ? `最长 ${formatDuration(durations[0])}` : "暂无有效时长",
+      color: "var(--rp-c4)",
+      progress: durations.length && durations[0] ? (avgDuration / durations[0]) * 100 : undefined
+    },
+    {
+      label: "协议构成",
+      value: protocols[0] ? `${protocols[0].label} 为主` : "暂无协议",
+      hint: protocols.map(item => `${item.label} ${item.value}`).join(" · "),
+      color: "var(--rp-c2)",
+      segments: protocols
+    },
+    {
+      label: "Top 应用",
+      value: topApp ? topApp[0] : "暂无数据",
+      hint: topApp ? `${formatBytes(topApp[1])} · 占当前页 ${bytes ? ((topApp[1] / bytes) * 100).toFixed(0) : 0}%` : "当前页",
+      color: "var(--rp-c3)",
+      progress: topApp && bytes ? (topApp[1] / bytes) * 100 : undefined
+    }
+  ];
+});
 
 // 语义来自 appdpi log-records.md §14.4：struct flow.tcp_setup 的数值。
 const tcpStates: Record<number, string> = {
@@ -333,6 +391,8 @@ onMounted(async () => {
       </el-form-item>
     </QueryForm>
 
+    <PageInsight :items="pageInsights" />
+
     <el-card shadow="never" class="table-card">
       
       <div class="table-fill">
@@ -470,7 +530,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - var(--app-header-height, 56px));
+  height: calc(100vh - var(--app-header-height, 52px));
   overflow: hidden;
   padding: 16px;
   box-sizing: border-box;
@@ -505,7 +565,7 @@ onMounted(async () => {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  border-radius: 12px;
+  border-radius: var(--rp-radius-card);
 }
 
 .table-card :deep(.el-card__body) {

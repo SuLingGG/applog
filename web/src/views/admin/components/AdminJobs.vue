@@ -161,11 +161,11 @@ onMounted(load);
 <style scoped>
 .jobs { display: flex; flex-direction: column; gap: 12px; }
 .kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.kpi-card { border-radius: 12px; }
+.kpi-card { border-radius: var(--rp-radius-card); }
 .kpi-label { color: var(--app-text-secondary); font-size: 12px; }
 .kpi-value { margin-top: 6px; font-size: 22px; font-weight: 600; }
 .kpi-hint { margin-top: 4px; color: var(--app-muted); font-size: 12px; }
-.panel { border-radius: 12px; }
+.panel { border-radius: var(--rp-radius-card); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; }
 .report-text { max-height: 60vh; overflow: auto; white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
 </style>

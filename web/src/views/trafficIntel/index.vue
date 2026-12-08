@@ -121,10 +121,10 @@ onMounted(async () => {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
-.kpi-card { border-radius: 12px; }
+.kpi-card { border-radius: var(--rp-radius-card); }
 .kpi-label { color: var(--app-text-secondary); font-size: 12px; }
 .kpi-value { margin-top: 6px; font-size: 22px; font-weight: 600; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex: 1; min-height: 0; }
-.table-card { border-radius: 12px; min-height: 0; }
+.table-card { border-radius: var(--rp-radius-card); min-height: 0; }
 .table-card :deep(.el-card__body) { height: calc(100% - 57px); }
 </style>

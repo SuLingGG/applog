@@ -45,6 +45,15 @@
   --rp-font-sans: "Noto Sans SC", "Noto Sans TC", "Inter", system-ui, -apple-system, sans-serif;
   --rp-font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  /* pure-admin 主题变量同样收敛到 Token，避免暗色侧栏/顶栏残留 */
+  --pure-theme-menu-bg: var(--rp-base);
+  --pure-theme-sub-menu-bg: var(--rp-base);
+  --pure-theme-menu-text: var(--rp-subtle);
+  --pure-theme-menu-title-hover: var(--rp-text);
+  --pure-theme-sub-menu-active-text: var(--rp-text);
+  --pure-theme-menu-active-before: var(--rp-pine);
+  --pure-theme-menu-hover: var(--rp-hl-low);
+
   /* Element Plus bridge */
   --el-color-primary: var(--rp-pine);
   --el-color-primary-light-3: color-mix(in srgb, var(--rp-pine) 70%, var(--rp-surface));

@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import QueryForm from "@/components/QueryForm/index.vue";
+import PageInsight, { type InsightItem } from "@/components/PageInsight/index.vue";
 import AppPager from "@/components/AppPager/index.vue";
 import {
   createExportJob,
@@ -11,7 +12,7 @@ import {
   type DeviceRow,
   type DnsRow
 } from "@/api/applog";
-import { formatTimestamp, presetRange } from "@/utils/time";
+import { formatNumber, formatTimestamp, presetRange } from "@/utils/time";
 import { useCursorPage } from "@/utils/useCursorPage";
 
 defineOptions({ name: "DNS" });
@@ -91,6 +92,59 @@ const { rows, loading: listLoading, page, hasMore, fetchPage, reset, next, prev,
       }),
     pageSize
   );
+
+const pageInsights = computed<InsightItem[]>(() => {
+  const list = rows.value;
+  const uniqueDomains = new Set(list.map(row => row.qname).filter(Boolean)).size;
+  const qtypeCounts = [
+    { label: "A", value: list.filter(row => row.qtype === 1).length, color: "var(--rp-c1)" },
+    { label: "AAAA", value: list.filter(row => row.qtype === 28).length, color: "var(--rp-c2)" },
+    { label: "CNAME", value: list.filter(row => row.qtype === 5).length, color: "var(--rp-c4)" },
+    {
+      label: "其他",
+      value: list.filter(row => ![1, 5, 28].includes(Number(row.qtype))).length,
+      color: "var(--rp-c3)"
+    }
+  ].filter(item => item.value > 0);
+  const noerror = list.filter(row => Number(row.rcode ?? 0) === 0).length;
+  const failures = list.length - noerror;
+  const appCounts = new Map<string, number>();
+  list.forEach(row => {
+    const key = appLabel(row);
+    appCounts.set(key, (appCounts.get(key) ?? 0) + 1);
+  });
+  const topApp = [...appCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+  return [
+    {
+      label: "当前页查询",
+      value: formatNumber(list.length),
+      hint: `${formatNumber(uniqueDomains)} 个唯一域名`,
+      color: "var(--rp-c1)",
+      progress: list.length ? (uniqueDomains / list.length) * 100 : undefined
+    },
+    {
+      label: "解析类型",
+      value: qtypeCounts[0] ? `${qtypeCounts[0].label} 为主` : "暂无数据",
+      hint: qtypeCounts.map(item => `${item.label} ${item.value}`).join(" · "),
+      color: "var(--rp-c2)",
+      segments: qtypeCounts
+    },
+    {
+      label: "解析成功率",
+      value: `${list.length ? ((noerror / list.length) * 100).toFixed(1) : "0.0"}%`,
+      hint: failures ? `${formatNumber(failures)} 条异常响应` : "全部 NOERROR",
+      color: failures ? "var(--rp-gold)" : "var(--rp-foam)",
+      progress: list.length ? (noerror / list.length) * 100 : undefined
+    },
+    {
+      label: "Top 应用",
+      value: topApp ? (topApp[0] === "-" ? "未知应用" : topApp[0]) : "暂无数据",
+      hint: topApp ? `${formatNumber(topApp[1])} 次查询 · 占 ${((topApp[1] / Math.max(1, list.length)) * 100).toFixed(0)}%` : "当前页",
+      color: "var(--rp-c3)",
+      progress: topApp ? (topApp[1] / Math.max(1, list.length)) * 100 : undefined
+    }
+  ];
+});
 
 async function loadDevices() {
   try {
@@ -200,6 +254,8 @@ onMounted(async () => {
         </el-form-item>
       </QueryForm>
 
+    <PageInsight :items="pageInsights" />
+
     <el-card shadow="never" class="table-card">
       
       <div class="table-fill">
@@ -278,7 +334,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - var(--app-header-height, 56px));
+  height: calc(100vh - var(--app-header-height, 52px));
   overflow: hidden;
   padding: 16px;
   box-sizing: border-box;
@@ -308,7 +364,7 @@ onMounted(async () => {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  border-radius: 12px;
+  border-radius: var(--rp-radius-card);
 }
 
 .table-card :deep(.el-card__body) {

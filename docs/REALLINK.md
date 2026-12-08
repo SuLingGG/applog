@@ -92,6 +92,10 @@ uci commit appdpi
 /etc/init.d/appdpi restart
 ```
 
+> 排障：applog 必须监听局域网可达地址（如 `-listen :18080` 或 `APPLOG_LISTEN=0.0.0.0:18080`）。
+> 若只监听 `127.0.0.1:18080`，网关侧会 connect refused，appdpi 将批次积压在 `/tmp/appdpi-spool`；
+> 恢复监听后 spool 会自动补发，无需重建规则或改 token。
+
 重启后 applog 收到 sender `f92cb4469ec4` 的 meta/ip/app/domain/peer/flow/dns 批次，
 `ingest_batches.status=ok`；资产表有真实 MAC/网桥/当前速率，flow 有 `ifname=eth0`。
 未改动防火墙/转发规则（`block.mode=none`，仅记录不丢包）。如需恢复：

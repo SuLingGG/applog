@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import QueryForm from "@/components/QueryForm/index.vue";
+import PageInsight, { type InsightItem } from "@/components/PageInsight/index.vue";
 import { getAnomalies, getDevices, type AnomalyItem, type DeviceRow } from "@/api/applog";
 import { formatNumber, presetRange } from "@/utils/time";
 
@@ -16,6 +17,56 @@ const senders = computed(() =>
   devices.value.map(item => ({ label: item.sender || "未知 sender", value: item.sender }))
 );
 const warnCount = computed(() => items.value.filter(i => i.severity === "warn").length);
+
+const pageInsights = computed<InsightItem[]>(() => {
+  const counts = new Map<string, number>();
+  items.value.forEach(item => {
+    counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
+  });
+  const kindColors = [
+    "var(--rp-c1)",
+    "var(--rp-c4)",
+    "var(--rp-c3)",
+    "var(--rp-c2)",
+    "var(--rp-c6)",
+    "var(--rp-c7)"
+  ];
+  const segments = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([kind, value], index) => ({
+      label: kindLabel[kind] ?? kind,
+      value,
+      color: kindColors[index % kindColors.length]
+    }));
+  return [
+    {
+      label: "异常总数",
+      value: formatNumber(items.value.length),
+      hint: "当前窗口",
+      color: "var(--rp-c1)"
+    },
+    {
+      label: "需关注",
+      value: formatNumber(warnCount.value),
+      hint: warnCount.value ? "建议优先处理" : "暂无高危项",
+      color: "var(--rp-gold)",
+      progress: items.value.length ? (warnCount.value / items.value.length) * 100 : undefined
+    },
+    {
+      label: "类型分布",
+      value: segments[0] ? `${segments[0].label} 最多` : "暂无异常",
+      hint: segments.map(item => `${item.label} ${item.value}`).join(" · ") || "当前窗口无数据",
+      color: "var(--rp-c2)",
+      segments
+    },
+    {
+      label: "时间范围",
+      value: range.value.from.slice(5, 16).replace("T", " "),
+      hint: `至 ${range.value.to.slice(5, 16).replace("T", " ")}`,
+      color: "var(--rp-c3)"
+    }
+  ];
+});
 
 const kindLabel: Record<string, string> = {
   retrans: "重传",
@@ -80,11 +131,7 @@ onMounted(async () => {
       </el-form-item>
     </QueryForm>
 
-    <div class="kpi-row">
-      <el-card shadow="never" class="kpi-card"><div class="kpi-label">异常总数</div><div class="kpi-value">{{ formatNumber(items.length) }}</div></el-card>
-      <el-card shadow="never" class="kpi-card"><div class="kpi-label">需关注</div><div class="kpi-value">{{ formatNumber(warnCount) }}</div></el-card>
-      <el-card shadow="never" class="kpi-card"><div class="kpi-label">时间范围</div><div class="kpi-value small">{{ range.from.slice(5,16) }} ~ {{ range.to.slice(5,16) }}</div></el-card>
-    </div>
+    <PageInsight :items="pageInsights" />
 
     <el-card shadow="never" class="table-card">
       <div class="table-fill">
@@ -115,15 +162,11 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - 56px);
+  height: calc(100vh - 52px);
+  padding: 16px;
   overflow: hidden;
-  padding-bottom: 16px;
+  box-sizing: border-box;
 }
-.kpi-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.kpi-card { border-radius: 12px; }
-.kpi-label { color: var(--app-text-secondary); font-size: 12px; }
-.kpi-value { margin-top: 6px; font-size: 22px; font-weight: 600; }
-.kpi-value.small { font-size: 15px; }
 .table-card { flex: 1; min-height: 0; }
 .table-fill { height: 100%; }
 </style>

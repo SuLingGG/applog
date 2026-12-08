@@ -113,8 +113,8 @@ onMounted(load);
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  background: #fff;
-  border-radius: 12px;
+  background: var(--rp-surface);
+  border-radius: var(--rp-radius-card);
 }
 .hint {
   color: var(--app-text-secondary);

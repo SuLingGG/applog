@@ -89,14 +89,12 @@ function handleReset() {
 
 <style scoped>
 .query-form {
-  padding: 12px 16px 2px;
+  padding: 10px 12px 0;
   margin-bottom: 0;
-  background: var(--app-card);
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.03),
-    0 4px 12px rgba(0, 0, 0, 0.04);
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-line);
+  border-radius: var(--rp-radius-card);
+  box-shadow: none;
 }
 
 .query-form-body {
@@ -106,7 +104,20 @@ function handleReset() {
 }
 
 .query-form-body :deep(.el-form-item) {
-  margin-bottom: 12px;
+  margin-right: 8px;
+  margin-bottom: 8px;
+}
+
+.query-form-body :deep(.el-form-item__label) {
+  padding-right: 6px;
+  font-size: 12px;
+  color: var(--rp-subtle);
+}
+
+.query-form-body :deep(.el-button) {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
 .time-item {

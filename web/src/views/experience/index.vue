@@ -24,18 +24,22 @@ const senders = computed(() =>
   devices.value.map(item => ({ label: item.sender || "未知 sender", value: item.sender }))
 );
 const rows = computed(() => data.value?.rows ?? []);
-const { palette: chartPalette, text: chartText, splitLine: chartSplit, tooltip: chartTooltip } =
-  useChartTheme();
+const {
+  palette: chartPalette,
+  text: chartText,
+  splitLine: chartSplit,
+  tooltip: chartTooltip
+} = useChartTheme();
 
 const scatterOption = computed<EChartsCoreOption>(() => {
   const points = rows.value
     .filter(row => row.rtt_p95_us > 0 && row.flows > 0)
-    .map((row, i) => ({
+    .map(row => ({
       name: row.label,
-      value: [row.rtt_p95_us / 1000, row.retrans_rate * 100, row.flows],
-      itemStyle: { color: chartPalette.value[i % chartPalette.value.length] }
+      value: [row.rtt_p95_us / 1000, row.retrans_rate * 100, row.flows]
     }));
   return {
+    animation: false,
     tooltip: {
       ...chartTooltip.value,
       formatter: (p: any) =>
@@ -56,12 +60,29 @@ const scatterOption = computed<EChartsCoreOption>(() => {
       axisLabel: { color: chartText.value, fontSize: 10 },
       splitLine: { lineStyle: { color: chartSplit.value, type: "dashed" } }
     },
+    visualMap: {
+      show: false,
+      dimension: 1,
+      pieces: [
+        { lt: 0.5, color: chartPalette.value[1] },
+        { gte: 0.5, lt: 2, color: chartPalette.value[6] },
+        { gte: 2, color: chartPalette.value[3] }
+      ]
+    },
     series: [
       {
         type: "scatter",
         data: points,
-        symbolSize: (value: number[]) => Math.max(8, Math.min(44, Math.sqrt(value[2]) * 2.2)),
-        emphasis: { scale: 1.3, label: { show: true, formatter: "{b}", position: "top", fontSize: 11 } },
+        symbolSize: (value: number[]) => Math.max(6, Math.min(20, Math.sqrt(value[2]) * 1.35)),
+        itemStyle: {
+          opacity: 0.48,
+          borderWidth: 0
+        },
+        emphasis: {
+          scale: 1.2,
+          itemStyle: { opacity: 0.9 },
+          label: { show: true, formatter: "{b}", position: "top", fontSize: 11 }
+        },
         label: { show: false }
       }
     ]
@@ -127,11 +148,15 @@ onMounted(async () => {
   <div class="experience-page">
     <QueryForm :loading="loading" @search="handleSearch" @reset="reset">
       <el-form-item label="范围">
-        <el-radio-group v-model="filters.dim" @change="load">
-          <el-radio-button value="app">应用</el-radio-button>
-          <el-radio-button value="ifname">接口</el-radio-button>
-          <el-radio-button value="domain">域名</el-radio-button>
-        </el-radio-group>
+        <el-segmented
+          v-model="filters.dim"
+          :options="[
+            { label: '应用', value: 'app' },
+            { label: '接口', value: 'ifname' },
+            { label: '域名', value: 'domain' }
+          ]"
+          @change="load"
+        />
       </el-form-item>
       <el-form-item label="设备">
         <el-select v-model="filters.sender" clearable placeholder="全部 sender" style="width: 210px">
@@ -158,7 +183,7 @@ onMounted(async () => {
         <template #header>
           <div class="panel-head">
             <span class="panel-title">体验象限</span>
-            <span class="panel-hint">RTT 越高越右，重传率越高越上，气泡越大流数越多</span>
+            <span class="panel-hint">气泡=流数 · 颜色=重传率（绿 &lt;0.5% / 黄 0.5–2% / 红 &gt;2%）</span>
           </div>
         </template>
         <ReChart :option="scatterOption" :loading="loading" height="320px" />
@@ -203,7 +228,7 @@ onMounted(async () => {
   gap: 12px;
 }
 .kpi-card {
-  border-radius: 12px;
+  border-radius: var(--rp-radius-card);
 }
 .kpi-label {
   color: var(--app-text-secondary);
@@ -222,7 +247,7 @@ onMounted(async () => {
   min-height: 0;
 }
 .panel {
-  border-radius: 12px;
+  border-radius: var(--rp-radius-card);
   min-height: 0;
 }
 .panel-head {

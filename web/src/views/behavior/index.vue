@@ -149,7 +149,7 @@ onMounted(async () => {
   gap: 12px;
 }
 .kpi-card {
-  border-radius: 12px;
+  border-radius: var(--rp-radius-card);
 }
 .kpi-label {
   color: var(--app-text-secondary);

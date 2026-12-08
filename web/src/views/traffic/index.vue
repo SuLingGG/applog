@@ -234,7 +234,7 @@ onMounted(async () => {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  border-radius: 12px;
+  border-radius: var(--rp-radius-card);
 }
 
 .table-card :deep(.el-card__body) {

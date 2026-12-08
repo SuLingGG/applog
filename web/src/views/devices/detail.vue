@@ -13,6 +13,7 @@ import {
   type SessionRow,
   type TopRow
 } from "@/api/applog";
+import { useChartTheme } from "@/utils/chartTheme";
 import {
   formatBytes,
   formatDuration,
@@ -34,6 +35,13 @@ const sender = ref("");
 const preset = ref<TimePreset>("24h");
 const range = ref(presetRange("24h"));
 const overview = ref<OverviewResult | null>(null);
+const {
+  palette: chartPalette,
+  text: chartText,
+  splitLine: chartSplit,
+  tooltip: chartTooltip,
+  legend: chartLegend
+} = useChartTheme();
 const apps = ref<TopRow[]>([]);
 const peers = ref<TopRow[]>([]);
 const sessions = ref<SessionRow[]>([]);
@@ -43,13 +51,11 @@ const trendOption = computed(() => {
   const points = overview.value?.trend ?? [];
   const showSymbol = points.length <= 2;
   return {
-    color: ["#1677ff", "#52c41a", "#faad14"],
+    animation: false,
+    color: [chartPalette.value[4], chartPalette.value[1], chartPalette.value[6]],
     tooltip: {
       trigger: "axis",
-      backgroundColor: "#fff",
-      borderColor: "#e8e8e8",
-      textStyle: { color: "#1f1f1f", fontSize: 12 },
-      extraCssText: "box-shadow: 0 6px 16px rgba(0,0,0,.08); border-radius: 8px;"
+      ...chartTooltip.value
     },
     legend: {
       data: ["上行", "下行", "连接数"],
@@ -59,37 +65,34 @@ const trendOption = computed(() => {
       itemWidth: 8,
       itemHeight: 8,
       itemGap: 16,
-      textStyle: { fontSize: 12, color: "#737373" }
+      textStyle: { fontSize: 12, color: chartText.value }
     },
-    grid: { left: 56, right: 56, top: 40, bottom: 64 },
+    grid: { left: 56, right: 56, top: 40, bottom: 28 },
     xAxis: {
       type: "category",
       boundaryGap: false,
       data: points.map(p => formatTimestamp(p.ts).slice(5, 16)),
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: "#8c8c8c", fontSize: 11 }
+      axisLabel: { color: chartText.value, fontSize: 11 }
     },
     yAxis: [
       {
         type: "value",
         axisLine: { show: false },
         axisTick: { show: false },
-        splitLine: { lineStyle: { color: "#f0f0f0", type: "dashed" } },
-        axisLabel: { color: "#8c8c8c", fontSize: 11 }
+        splitLine: { lineStyle: { color: chartSplit.value, type: "dashed" } },
+        axisLabel: { color: chartText.value, fontSize: 11 }
       },
       {
         type: "value",
         axisLine: { show: false },
         axisTick: { show: false },
         splitLine: { show: false },
-        axisLabel: { color: "#8c8c8c", fontSize: 11 }
+        axisLabel: { color: chartText.value, fontSize: 11 }
       }
     ],
-    dataZoom: [
-      { type: "inside", start: 0, end: 100 },
-      { type: "slider", height: 18, bottom: 10, borderColor: "transparent" }
-    ],
+    dataZoom: [{ type: "inside", start: 0, end: 100 }],
     series: [
       {
         name: "上行",
@@ -377,7 +380,7 @@ watch(dev, () => void load());
 
 .panel {
   margin-bottom: 14px;
-  border-radius: 12px;
+  border-radius: var(--rp-radius-card);
 }
 
 .panel-title {

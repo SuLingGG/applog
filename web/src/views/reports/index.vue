@@ -102,7 +102,7 @@ onMounted(load);
 
 <style scoped>
 .reports-page { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - 56px); overflow: hidden; padding-bottom: 16px; }
-.create-card { border-radius: 12px; }
+.create-card { border-radius: var(--rp-radius-card); }
 .create-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .unit { color: var(--app-text-secondary); font-size: 13px; }
 .hint { margin-top: 8px; color: var(--app-text-secondary); font-size: 12px; }

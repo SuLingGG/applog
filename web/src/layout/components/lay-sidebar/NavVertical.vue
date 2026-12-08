@@ -11,6 +11,7 @@ import LaySidebarLogo from "../lay-sidebar/components/SidebarLogo.vue";
 import LaySidebarItem from "../lay-sidebar/components/SidebarItem.vue";
 
 const route = useRoute();
+const appVersion = __APP_INFO__.pkg.version;
 const showLogo = ref(
   storageLocal().getItem<StorageConfigs>(
     `${responsiveStorageNameSpace()}configure`
@@ -34,7 +35,80 @@ const menuData = computed(() => {
     : usePermissionStoreHook().wholeMenus;
 });
 
-const SIDEBAR_MIN = 200;
+/** Doona 式业务分组；仅按路径编组，权限过滤仍由 wholeMenus 决定。 */
+const NAV_GROUPS = [
+  {
+    key: "overview",
+    title: "活动与总览",
+    paths: ["/dashboard", "/experience"]
+  },
+  {
+    key: "traffic",
+    title: "流量观测",
+    paths: ["/top", "/sessions", "/traffic-intel", "/traffic"]
+  },
+  {
+    key: "domain-device",
+    title: "域名与设备",
+    paths: ["/domain-intel", "/dns", "/devices", "/behavior", "/assets"]
+  },
+  {
+    key: "governance",
+    title: "治理与系统",
+    paths: ["/anomalies", "/reports", "/export-jobs", "/saved-views", "/quality"]
+  }
+];
+
+const GROUP_STATE_KEY = "applog-nav-groups";
+
+function readGroupState(): Record<string, boolean> {
+  try {
+    return JSON.parse(localStorage.getItem(GROUP_STATE_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+const groupState = ref<Record<string, boolean>>(readGroupState());
+
+function flatMenus(list: any[] = []): any[] {
+  const out: any[] = [];
+  list.forEach(item => {
+    out.push(item);
+    if (item.children?.length) out.push(...flatMenus(item.children));
+  });
+  return out;
+}
+
+const groupedMenus = computed(() => {
+  if (pureApp.layout === "mix" && device.value !== "mobile") return [];
+  const byPath = new Map(
+    flatMenus(usePermissionStoreHook().wholeMenus).map(item => [
+      item.path,
+      item
+    ])
+  );
+  return NAV_GROUPS.map(group => ({
+    ...group,
+    items: group.paths.map(path => byPath.get(path)).filter(Boolean)
+  })).filter(group => group.items.length > 0);
+});
+
+function isGroupOpen(key: string): boolean {
+  return isCollapse.value || groupState.value[key] !== false;
+}
+
+function toggleGroup(key: string) {
+  groupState.value = {
+    ...groupState.value,
+    [key]: !isGroupOpen(key)
+  };
+  localStorage.setItem(GROUP_STATE_KEY, JSON.stringify(groupState.value));
+}
+
+
+
+const SIDEBAR_MIN = 210;
 const SIDEBAR_MAX = 360;
 const SIDEBAR_KEY = "applog-sidebar-width";
 
@@ -95,6 +169,15 @@ const defaultActive = computed(() =>
   !isAllEmpty(route.meta?.activePath) ? route.meta.activePath : route.path
 );
 
+const activeGroupKey = computed(
+  () =>
+    groupedMenus.value.find(group =>
+      group.items.some(
+        item => item.path === route.path || item.path === defaultActive.value
+      )
+    )?.key
+);
+
 function getSubMenuData() {
   let path = "";
   path = defaultActive.value;
@@ -119,6 +202,10 @@ watch(
     if (route.path.includes("/redirect")) return;
     getSubMenuData();
     menuSelect(route.path);
+    const key = activeGroupKey.value;
+    if (key && groupState.value[key] === false) {
+      groupState.value = { ...groupState.value, [key]: true };
+    }
   }
 );
 
@@ -156,15 +243,65 @@ onBeforeUnmount(() => {
         :popper-effect="tooltipEffect"
         :default-active="defaultActive"
       >
-        <LaySidebarItem
-          v-for="routes in menuData"
-          :key="routes.path"
-          :item="routes"
-          :base-path="routes.path"
-          class="outer-most select-none"
-        />
+        <template v-if="groupedMenus.length">
+          <div
+            v-for="group in groupedMenus"
+            :key="group.key"
+            class="nav-group"
+          >
+            <button
+              v-if="!isCollapse"
+              type="button"
+              class="nav-group__title"
+              :aria-expanded="isGroupOpen(group.key)"
+              @click="toggleGroup(group.key)"
+            >
+              <span>{{ group.title }}</span>
+              <svg
+                class="nav-group__arrow"
+                :class="{ 'is-open': isGroupOpen(group.key) }"
+                viewBox="0 0 12 12"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 4.5 6 7.5 9 4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <div v-show="isGroupOpen(group.key)" class="nav-group__items">
+              <LaySidebarItem
+                v-for="routes in group.items"
+                :key="routes.path"
+                :item="routes"
+                :base-path="routes.path"
+                class="outer-most select-none"
+              />
+            </div>
+          </div>
+        </template>
+        <template v-else>
+          <LaySidebarItem
+            v-for="routes in menuData"
+            :key="routes.path"
+            :item="routes"
+            :base-path="routes.path"
+            class="outer-most select-none"
+          />
+        </template>
       </el-menu>
     </el-scrollbar>
+    <div v-if="!isCollapse" class="sidebar-foot">
+      <span class="sidebar-foot__dot" />
+      <div class="sidebar-foot__copy">
+        <span class="sidebar-foot__title">applog 在线</span>
+        <span class="sidebar-foot__meta">v{{ appVersion }}</span>
+      </div>
+    </div>
     <div
       v-if="device !== 'mobile'"
       class="sidebar-resizer"
@@ -203,6 +340,89 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.nav-group {
+  padding: 0 8px;
+}
+
+.nav-group + .nav-group {
+  margin-top: 2px;
+}
+
+.nav-group__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  margin: 8px 0 2px;
+  color: var(--rp-subtle);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.nav-group__title:hover {
+  color: var(--rp-text);
+}
+
+.nav-group__arrow {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.18s ease;
+}
+
+.nav-group__arrow.is-open {
+  transform: rotate(180deg);
+}
+
+.nav-group__items :deep(.el-menu-item),
+.nav-group__items :deep(.el-sub-menu__title) {
+  height: 34px !important;
+  margin: 1px 0;
+  border-radius: 6px;
+}
+
+.sidebar-foot {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 16px;
+  margin: 4px 8px 8px;
+  border-top: 1px solid var(--rp-line);
+}
+
+.sidebar-foot__dot {
+  width: 6px;
+  height: 6px;
+  background: var(--rp-foam);
+  border-radius: 999px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rp-foam) 16%, transparent);
+}
+
+.sidebar-foot__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sidebar-foot__title {
+  font-size: 11px;
+  color: var(--rp-text);
+}
+
+.sidebar-foot__meta {
+  font-size: 10px;
+  color: var(--rp-subtle);
+}
+
 :deep(.el-loading-mask) {
   opacity: 0.45;
 }

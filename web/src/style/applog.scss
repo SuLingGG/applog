@@ -117,15 +117,19 @@ body {
 .vxe-table,
 .vxe-table--render-default {
   --vxe-ui-font-color: var(--rp-text);
+  --vxe-ui-table-row-height-default: 40px;
+  --vxe-ui-table-row-height-small: 40px;
+  --vxe-ui-table-row-height-mini: 40px;
+  --vxe-ui-table-cell-height: 40px;
   --vxe-ui-font-primary-color: var(--rp-pine);
   --vxe-ui-layout-background-color: var(--rp-surface);
   --vxe-ui-table-background-color: var(--rp-surface);
-  --vxe-ui-table-header-background-color: var(--rp-hl-low);
+  --vxe-ui-table-header-background-color: var(--rp-base);
   --vxe-ui-table-row-hover-background-color: var(--rp-hl-low);
   --vxe-ui-table-row-striped-background-color: var(--rp-hl-low);
   --vxe-ui-table-row-current-background-color: var(--rp-hl-low);
   --vxe-ui-table-border-color: var(--rp-line);
-  --vxe-ui-table-header-font-color: var(--rp-subtle);
+  --vxe-ui-table-header-font-color: var(--rp-text);
   --vxe-ui-base-popup-background-color: var(--rp-surface);
   font-size: 13px;
   color: var(--app-text);
@@ -134,13 +138,14 @@ body {
 .vxe-table .vxe-table--header-wrapper,
 .vxe-table .vxe-header--column,
 .vxe-table .vxe-table--header {
-  background: var(--app-card-soft) !important;
+  background: var(--rp-base) !important;
 }
 
 .vxe-table .vxe-header--column {
-  color: var(--app-text-secondary);
+  height: 38px;
+  color: var(--rp-text);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .vxe-table .vxe-header--column,
@@ -168,8 +173,44 @@ body {
 }
 
 .vxe-table .vxe-cell {
-  padding-left: 12px;
-  padding-right: 12px;
+  padding: 0 12px !important;
+  font-size: 12.5px;
+  line-height: 40px !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.vxe-table .vxe-header--column .vxe-cell {
+  height: 38px !important;
+  min-height: 0 !important;
+  line-height: 38px !important;
+}
+
+.vxe-table .vxe-header--column {
+  --vxe-ui-table-cell-height: 38px !important;
+  height: 38px !important;
+}
+
+.vxe-table .vxe-body--column {
+  --vxe-ui-table-cell-height: 40px !important;
+  height: 40px !important;
+}
+
+.vxe-table .vxe-body--column .vxe-cell {
+  height: 40px !important;
+  min-height: 0 !important;
+}
+
+.table-card {
+  overflow: hidden;
+}
+
+.table-card .vxe-table {
+  border-radius: 6px;
+}
+
+.table-card .vxe-table--body-wrapper,
+.table-card .vxe-table--header-wrapper {
+  background: var(--rp-surface) !important;
 }
 
 .vxe-table .vxe-body--row.row--current {

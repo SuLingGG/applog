@@ -95,12 +95,12 @@ onMounted(load);
 <style scoped>
 .overview { display: flex; flex-direction: column; gap: 12px; }
 .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.kpi-card { border-radius: 12px; }
+.kpi-card { border-radius: var(--rp-radius-card); }
 .kpi-label { color: var(--app-text-secondary); font-size: 12px; }
 .kpi-value { margin-top: 6px; font-size: 22px; font-weight: 600; }
 .kpi-value.small { font-size: 16px; }
 .kpi-hint { margin-top: 4px; color: var(--app-muted); font-size: 12px; }
-.panel { border-radius: 12px; }
+.panel { border-radius: var(--rp-radius-card); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; }
 .partition { margin-right: 10px; white-space: nowrap; }
 </style>

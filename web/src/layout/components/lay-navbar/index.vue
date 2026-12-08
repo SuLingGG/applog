@@ -26,50 +26,42 @@ const {
 </script>
 
 <template>
-  <div class="navbar bg-[#fff] shadow-xs shadow-[rgba(0,21,41,0.08)]">
-    <LaySidebarTopCollapse
-      v-if="device === 'mobile'"
-      class="hamburger-container"
-      :is-active="pureApp.sidebar.opened"
-      @toggleClick="toggleSideBar"
-    />
+  <div class="navbar">
+    <div class="navbar-left">
+      <LaySidebarTopCollapse
+        v-if="layout === 'vertical'"
+        class="hamburger-container"
+        :is-active="pureApp.sidebar.opened"
+        @toggleClick="toggleSideBar"
+      />
+      <LaySidebarBreadCrumb
+        v-if="layout !== 'mix' && device !== 'mobile'"
+        class="breadcrumb-container"
+      />
+      <LayNavMix v-if="layout === 'mix'" />
+    </div>
 
-    <LaySidebarBreadCrumb
-      v-if="layout !== 'mix' && device !== 'mobile'"
-      class="breadcrumb-container"
-    />
-
-    <LayNavMix v-if="layout === 'mix'" />
-
-    <div v-if="layout === 'vertical'" class="vertical-header-right">
-      <!-- 菜单搜索 -->
+    <div v-if="layout === 'vertical'" class="navbar-center">
       <LaySearch id="header-search" />
-      <!-- 全屏 -->
+    </div>
+
+    <div v-if="layout === 'vertical'" class="navbar-right">
       <LaySidebarFullScreen id="full-screen" />
-      <!-- 消息通知 -->
       <LayNotice id="header-notice" />
-      <!-- 主题模式 -->
       <ThemeModeToggle />
-      <!-- 退出登录 -->
       <el-dropdown trigger="click">
         <span class="el-dropdown-link navbar-bg-hover select-none">
           <img :src="userAvatar" :style="avatarsStyle" />
-          <p v-if="username" class="dark:text-white">{{ username }}</p>
+          <p v-if="username">{{ username }}</p>
         </span>
         <template #dropdown>
           <el-dropdown-menu class="logout">
             <el-dropdown-item v-if="isAdmin" @click="goAdmin">
-              <IconifyIconOffline
-                :icon="Setting"
-                style="margin: 5px"
-              />
+              <IconifyIconOffline :icon="Setting" style="margin: 5px" />
               系统管理
             </el-dropdown-item>
             <el-dropdown-item divided @click="logout">
-              <IconifyIconOffline
-                :icon="LogoutCircleRLine"
-                style="margin: 5px"
-              />
+              <IconifyIconOffline :icon="LogoutCircleRLine" style="margin: 5px" />
               退出系统
             </el-dropdown-item>
           </el-dropdown-menu>
@@ -81,59 +73,108 @@ const {
 
 <style lang="scss" scoped>
 .navbar {
+  display: flex;
+  align-items: center;
   width: 100%;
-  height: 48px;
-  overflow: hidden;
+  height: 52px;
+  padding: 0 12px 0 16px;
+  color: var(--rp-text);
+  background: var(--rp-surface);
+  border-bottom: 1px solid var(--rp-line);
+}
 
-  .hamburger-container {
-    float: left;
-    height: 100%;
-    line-height: 48px;
-    cursor: pointer;
+.navbar-left {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+}
+
+.navbar-center {
+  flex: 0 1 420px;
+  width: min(420px, 36vw);
+  margin: 0 24px;
+}
+
+.navbar-right {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  height: 52px;
+}
+
+.hamburger-container {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin-right: 4px;
+  cursor: pointer;
+}
+
+.breadcrumb-container {
+  min-width: 0;
+  margin-left: 0;
+  font-size: 12px;
+}
+
+.el-dropdown-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 8px;
+  margin-left: 4px;
+  color: var(--rp-text);
+  cursor: pointer;
+  border-radius: 6px;
+
+  &:hover {
+    background: var(--rp-hl-low);
   }
 
-  .vertical-header-right {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    min-width: 280px;
-    height: 48px;
-    color: #000000d9;
-
-    .el-dropdown-link {
-      display: flex;
-      align-items: center;
-      justify-content: space-around;
-      height: 48px;
-      padding: 10px;
-      color: #000000d9;
-      cursor: pointer;
-
-      p {
-        font-size: 14px;
-      }
-
-      img {
-        width: 22px;
-        height: 22px;
-        border-radius: 50%;
-      }
-    }
+  p {
+    max-width: 92px;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .breadcrumb-container {
-    float: left;
-    margin-left: 16px;
+  img {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
   }
 }
 
 .logout {
-  width: 120px;
+  width: 132px;
 
   ::v-deep(.el-dropdown-menu__item) {
     display: inline-flex;
     flex-wrap: wrap;
     min-width: 100%;
+  }
+}
+
+@media (max-width: 900px) {
+  .navbar-center {
+    flex-basis: 260px;
+    width: 260px;
+    margin: 0 12px;
+  }
+
+  .breadcrumb-container {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .navbar-center {
+    display: none;
   }
 }
 </style>

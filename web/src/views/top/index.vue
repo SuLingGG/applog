@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useRoute, useRouter } from "vue-router";
 import TimeRange from "@/components/TimeRange/index.vue";
+import PageInsight, { type InsightItem } from "@/components/PageInsight/index.vue";
 import AppPager from "@/components/AppPager/index.vue";
 import {
   createExportJob,
@@ -35,6 +36,41 @@ const queryText = (key: string): string => {
 const loading = ref(false);
 const devices = ref<DeviceRow[]>([]);
 const rows = ref<TopRow[]>([]);
+
+const pageInsights = computed<InsightItem[]>(() => {
+  const list = rows.value;
+  const pageTotal = list.reduce((sum, row) => sum + Number(row.bytes_total ?? 0), 0);
+  const first = list[0];
+  const firstShare = pageTotal ? (Number(first?.bytes_total ?? 0) / pageTotal) * 100 : 0;
+  return [
+    {
+      label: "当前页总流量",
+      value: formatBytes(pageTotal),
+      hint: "当前页聚合",
+      color: "var(--rp-c1)"
+    },
+    {
+      label: "首位集中度",
+      value: `${firstShare.toFixed(1)}%`,
+      hint: first ? first.label || first.key : "暂无数据",
+      color: "var(--rp-c4)",
+      progress: firstShare
+    },
+    {
+      label: "当前页条目",
+      value: formatNumber(list.length),
+      hint: `共 ${formatNumber(total.value)} 条`,
+      color: "var(--rp-c2)",
+      progress: total.value ? (list.length / total.value) * 100 : undefined
+    },
+    {
+      label: "平均每条",
+      value: formatBytes(list.length ? pageTotal / list.length : 0),
+      hint: `当前页 ${formatNumber(list.length)} 条`,
+      color: "var(--rp-c3)"
+    }
+  ];
+});
 const total = ref(0);
 const page = ref(1);
 const pageSize = ref(20);
@@ -338,6 +374,8 @@ onMounted(async () => {
         <el-button @click="saveView">保存视图</el-button>
       </div>
 
+    <PageInsight :items="pageInsights" />
+
     <el-card shadow="never" class="table-card">
 
       <div class="table-fill">
@@ -432,7 +470,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - var(--app-header-height, 56px));
+  height: calc(100vh - var(--app-header-height, 52px));
   overflow: hidden;
   padding: 16px;
   box-sizing: border-box;
@@ -474,7 +512,7 @@ onMounted(async () => {
   margin-bottom: 14px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 12px;
+  border-radius: var(--rp-radius-card);
 }
 
 .dim-select {
@@ -494,7 +532,7 @@ onMounted(async () => {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  border-radius: 12px;
+  border-radius: var(--rp-radius-card);
 }
 
 .table-card :deep(.el-card__body) {
@@ -511,8 +549,15 @@ onMounted(async () => {
 }
 
 .row-label {
-  color: var(--el-color-primary);
+  color: var(--rp-text);
   cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.row-label:hover {
+  color: var(--rp-pine);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 @media (width <= 768px) {

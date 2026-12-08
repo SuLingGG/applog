@@ -4,6 +4,21 @@ import { addIcon } from "@iconify/vue/dist/offline";
 
 // https://icon-sets.iconify.design/ep/?keyword=ep
 import EpHomeFilled from "~icons/ep/home-filled?raw";
+import EpOdometer from "~icons/ep/odometer?raw";
+import EpTrophy from "~icons/ep/trophy?raw";
+import EpConnection from "~icons/ep/connection?raw";
+import EpAim from "~icons/ep/aim?raw";
+import EpSearch from "~icons/ep/search?raw";
+import EpTrendCharts from "~icons/ep/trend-charts?raw";
+import EpDataLine from "~icons/ep/data-line?raw";
+import EpDataAnalysis from "~icons/ep/data-analysis?raw";
+import EpWarning from "~icons/ep/warning?raw";
+import EpCpu from "~icons/ep/cpu?raw";
+import EpMonitor from "~icons/ep/monitor?raw";
+import EpDownload from "~icons/ep/download?raw";
+import EpCollection from "~icons/ep/collection?raw";
+import EpDocument from "~icons/ep/document?raw";
+import EpSetting from "~icons/ep/setting?raw";
 
 // https://icon-sets.iconify.design/ri/?keyword=ri
 import RiSearchLine from "~icons/ri/search-line?raw";
@@ -12,6 +27,21 @@ import RiInformationLine from "~icons/ri/information-line?raw";
 const icons = [
   // Element Plus Icon: https://github.com/element-plus/element-plus-icons
   ["ep/home-filled", EpHomeFilled],
+  ["ep/odometer", EpOdometer],
+  ["ep/trophy", EpTrophy],
+  ["ep/connection", EpConnection],
+  ["ep/aim", EpAim],
+  ["ep/search", EpSearch],
+  ["ep/trend-charts", EpTrendCharts],
+  ["ep/data-line", EpDataLine],
+  ["ep/data-analysis", EpDataAnalysis],
+  ["ep/warning", EpWarning],
+  ["ep/cpu", EpCpu],
+  ["ep/monitor", EpMonitor],
+  ["ep/download", EpDownload],
+  ["ep/collection", EpCollection],
+  ["ep/document", EpDocument],
+  ["ep/setting", EpSetting],
   // Remix Icon: https://github.com/Remix-Design/RemixIcon
   ["ri/search-line", RiSearchLine],
   ["ri/information-line", RiInformationLine]

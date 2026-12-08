@@ -7,6 +7,7 @@ defineProps({
 });
 
 const { title, getLogo } = useNav();
+const version = __APP_INFO__.pkg.version;
 </script>
 
 <template>
@@ -21,6 +22,7 @@ const { title, getLogo } = useNav();
       >
         <img :src="getLogo()" alt="logo" />
         <span class="sidebar-title">{{ title }}</span>
+        <span class="sidebar-version">v{{ version }}</span>
       </router-link>
       <router-link
         v-else
@@ -31,6 +33,7 @@ const { title, getLogo } = useNav();
       >
         <img :src="getLogo()" alt="logo" />
         <span class="sidebar-title">{{ title }}</span>
+        <span class="sidebar-version">v{{ version }}</span>
       </router-link>
     </transition>
   </div>
@@ -39,8 +42,9 @@ const { title, getLogo } = useNav();
 <style lang="scss" scoped>
 .sidebar-logo-container {
   position: relative;
+  flex: 0 0 auto;
   width: 100%;
-  height: 48px;
+  height: 52px;
   overflow: hidden;
 
   .sidebar-logo-link {
@@ -48,23 +52,36 @@ const { title, getLogo } = useNav();
     flex-wrap: nowrap;
     align-items: center;
     height: 100%;
-    padding-left: 10px;
+    padding-left: 16px;
 
     img {
       display: inline-block;
-      height: 32px;
+      width: 28px;
+      height: 28px;
     }
 
     .sidebar-title {
       display: inline-block;
-      height: 32px;
-      margin: 2px 0 0 12px;
+      margin: 0 0 0 10px;
       overflow: hidden;
       text-overflow: ellipsis;
-      font-size: 18px;
-      font-weight: 600;
-      line-height: 32px;
-      color: var(--pure-theme-sub-menu-active-text);
+      font-size: 17px;
+      font-weight: 650;
+      line-height: 52px;
+      color: var(--rp-text);
+      white-space: nowrap;
+    }
+
+    .sidebar-version {
+      margin: 2px 0 0 8px;
+      padding: 1px 5px;
+      font-family: var(--rp-font-mono);
+      font-size: 9px;
+      font-weight: 500;
+      line-height: 14px;
+      color: var(--rp-subtle);
+      background: var(--rp-overlay);
+      border-radius: 4px;
       white-space: nowrap;
     }
   }

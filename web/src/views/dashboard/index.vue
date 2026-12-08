@@ -3,10 +3,12 @@ import { computed, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 import type { EChartsCoreOption } from "echarts/core";
 import ReChart from "@/components/ReChart/index.vue";
+import Sparkline from "@/components/Sparkline/index.vue";
 import TimeRange from "@/components/TimeRange/index.vue";
 import {
   getDevices,
   getOverview,
+  getTop,
   type DeviceRow,
   type OverviewResult,
   type TopRow
@@ -30,6 +32,12 @@ const sender = ref("");
 const preset = ref<TimePreset>("24h");
 const range = ref(presetRange("24h"));
 const data = ref<OverviewResult | null>(null);
+const rankRows = ref<{
+  apps: TopRow[];
+  domains: TopRow[];
+  peers: TopRow[];
+  devs: TopRow[];
+}>({ apps: [], domains: [], peers: [], devs: [] });
 const {
   palette: chartPalette,
   text: chartText,
@@ -54,43 +62,83 @@ const peakRate = computed(() =>
   Math.max(Number(kpi.value.peak_in_bps ?? 0), Number(kpi.value.peak_out_bps ?? 0))
 );
 
+const intervalSeconds = computed(() => {
+  const match = /^(\d+)([smhd])$/.exec(data.value?.interval || "");
+  if (match) {
+    const unit = { s: 1, m: 60, h: 3600, d: 86400 }[match[2]] ?? 3600;
+    return Number(match[1]) * unit;
+  }
+  const span =
+    (new Date(data.value?.to ?? Date.now()).getTime() -
+      new Date(data.value?.from ?? Date.now()).getTime()) /
+    1000;
+  return trend.value.length ? span / trend.value.length : 3600;
+});
+
+const sparkSeries = computed(() => {
+  const rows = trend.value;
+  const perBucketRate = rows.map(
+    item =>
+      ((Number(item.bytes_in ?? 0) + Number(item.bytes_out ?? 0)) * 8) /
+      Math.max(intervalSeconds.value, 1)
+  );
+  return {
+    total: rows.map(item => Number(item.bytes_in ?? 0) + Number(item.bytes_out ?? 0)),
+    inbound: rows.map(item => Number(item.bytes_in ?? 0)),
+    outbound: rows.map(item => Number(item.bytes_out ?? 0)),
+    conns: rows.map(item => Number(item.conns ?? 0)),
+    rate: perBucketRate
+  };
+});
+
 const kpiCards = computed(() => [
   {
     label: "总流量",
     value: formatBytes(kpi.value.bytes_total),
-    sub: `${formatNumber(kpi.value.pkts)} 个包 / ${formatNumber(kpi.value.flows)} 条流`
+    sub: `${formatNumber(kpi.value.pkts)} 个包 / ${formatNumber(kpi.value.flows)} 条流`,
+    values: sparkSeries.value.total,
+    color: chartPalette.value[0],
+    tone: "pine"
   },
   {
     label: "上行流量",
     value: formatBytes(kpi.value.bytes_in),
-    sub: `平均 ${formatRate(kpi.value.avg_in_bps)}`
+    sub: `平均 ${formatRate(kpi.value.avg_in_bps)}`,
+    values: sparkSeries.value.inbound,
+    color: chartPalette.value[3],
+    tone: "rose"
   },
   {
     label: "下行流量",
     value: formatBytes(kpi.value.bytes_out),
-    sub: `平均 ${formatRate(kpi.value.avg_out_bps)}`
+    sub: `平均 ${formatRate(kpi.value.avg_out_bps)}`,
+    values: sparkSeries.value.outbound,
+    color: chartPalette.value[1],
+    tone: "foam"
   },
   {
     label: "会话数",
     value: formatNumber(kpi.value.sessions),
-    sub: `${formatNumber(kpi.value.devices)} 台设备 / ${formatNumber(kpi.value.apps)} 个应用`
-  },
-  {
-    label: "DNS 请求",
-    value: formatNumber(kpi.value.dns),
-    sub: `${formatNumber(kpi.value.domains)} 个域名`
+    sub: `${formatNumber(kpi.value.devices)} 台设备 / ${formatNumber(kpi.value.apps)} 个应用`,
+    values: sparkSeries.value.conns,
+    color: chartPalette.value[2],
+    tone: "iris"
   },
   {
     label: "峰值速率",
     value: formatRate(peakRate.value),
-    sub: `上行 ${formatRate(kpi.value.peak_in_bps)} / 下行 ${formatRate(kpi.value.peak_out_bps)}`
-  },
-  {
-    label: "峰值连接数",
-    value: formatNumber(kpi.value.peak_conns),
-    sub: "区间内并发连接峰值"
+    sub: `上行 ${formatRate(kpi.value.peak_in_bps)} / 下行 ${formatRate(kpi.value.peak_out_bps)}`,
+    values: sparkSeries.value.rate,
+    color: chartPalette.value[6],
+    tone: "gold"
   }
 ]);
+
+const rangeLabel = computed(() =>
+  data.value
+    ? `${formatAxisTime(data.value.from)} – ${formatAxisTime(data.value.to)}`
+    : "正在加载时间范围"
+);
 
 const samplingDetail = computed(() => {
   const sampling = data.value?.sampling ?? {};
@@ -105,10 +153,6 @@ const isSampled = computed(() => {
     ([key, value]) => key !== "flow_min_bytes" && Number(value) > 1
   );
 });
-
-function topRows(rows?: TopRow[]) {
-  return rows ?? [];
-}
 
 const trendMode = ref<"line" | "heatmap">("line");
 
@@ -143,6 +187,7 @@ const heatmapOption = computed<EChartsCoreOption>(() => {
     }
   });
   return {
+    animation: false,
     tooltip: {
       ...chartTooltip.value,
       formatter: (p: any) =>
@@ -189,7 +234,8 @@ const heatmapOption = computed<EChartsCoreOption>(() => {
 const trendOption = computed<EChartsCoreOption>(() => {
   const rows = trend.value;
   return {
-    color: [chartPalette.value[0], chartPalette.value[1], chartPalette.value[6]],
+    animation: false,
+    color: [chartPalette.value[4], chartPalette.value[1], chartPalette.value[6]],
     tooltip: {
       trigger: "axis",
       ...chartTooltip.value,
@@ -217,7 +263,7 @@ const trendOption = computed<EChartsCoreOption>(() => {
       itemGap: 16,
       textStyle: { fontSize: 12, color: chartText.value }
     },
-    grid: { left: 56, right: 56, top: 36, bottom: 56 },
+    grid: { left: 56, right: 56, top: 36, bottom: 28 },
     xAxis: {
       type: "category",
       boundaryGap: false,
@@ -254,10 +300,7 @@ const trendOption = computed<EChartsCoreOption>(() => {
         }
       }
     ],
-    dataZoom: [
-      { type: "inside", start: 0, end: 100 },
-      { type: "slider", height: 20, bottom: 8, start: 0, end: 100 }
-    ],
+    dataZoom: [{ type: "inside", start: 0, end: 100 }],
     series: [
       {
         name: "上行",
@@ -293,48 +336,75 @@ const trendOption = computed<EChartsCoreOption>(() => {
   };
 });
 
+const protocolRows = computed(() => {
+  const rows = (data.value?.protocols ?? [])
+    .filter(item => Number(item.bytes_total ?? 0) > 0)
+    .sort((a, b) => Number(b.bytes_total ?? 0) - Number(a.bytes_total ?? 0));
+  const head = rows.slice(0, 6);
+  const rest = rows.slice(6).reduce((sum, item) => sum + Number(item.bytes_total ?? 0), 0);
+  return rest > 0
+    ? [...head, { key: "other", label: "其他", bytes_total: rest }]
+    : head;
+});
+
+const protocolTotal = computed(() =>
+  protocolRows.value.reduce((sum, item) => sum + Number(item.bytes_total ?? 0), 0)
+);
+
+function protocolPercent(value: number): string {
+  if (!protocolTotal.value) return "0";
+  return ((value / protocolTotal.value) * 100).toFixed(1);
+}
+
 const protocolOption = computed<EChartsCoreOption>(() => {
-  const rows = (data.value?.protocols ?? []).filter(
-    item => Number(item.bytes_total ?? 0) > 0
-  );
-  const total = rows.reduce((sum, item) => sum + Number(item.bytes_total ?? 0), 0);
+  const rows = protocolRows.value;
+  const total = protocolTotal.value;
   return {
-    color: chartPalette.value,
+    animation: false,
+    color: [
+      chartPalette.value[4],
+      chartPalette.value[1],
+      chartPalette.value[2],
+      chartPalette.value[3],
+      chartPalette.value[5],
+      chartPalette.value[6],
+      chartPalette.value[7],
+      chartPalette.value[0]
+    ],
     tooltip: {
       ...chartTooltip.value,
+      trigger: "item",
       formatter: (params: any) => {
         const pct = total ? ((Number(params.value) / total) * 100).toFixed(1) : "0";
         return `${params.marker}${params.name}<br/>${formatBytes(params.value)}（${pct}%）`;
       }
     },
+    legend: {
+      ...chartLegend.value,
+      orient: "vertical",
+      right: 0,
+      top: "middle",
+      itemGap: 11,
+      formatter: (name: string) => {
+        const row = rows.find(item => (item.label || item.key) === name);
+        return `${name}  ${row ? protocolPercent(Number(row.bytes_total ?? 0)) : "0"}%`;
+      }
+    },
     series: [
       {
         name: "协议流量",
-        type: "treemap",
-        top: 4,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        roam: false,
-        nodeClick: "zoomToNode",
-        breadcrumb: { show: false },
-        label: {
-          show: true,
-          formatter: (params: any) => {
-            const pct = total ? ((Number(params.value) / total) * 100).toFixed(1) : "0";
-            return `${params.name}\n${pct}%`;
-          },
-          fontSize: 12,
-          color: chartOnColor.value,
-          textShadowBlur: 2,
-          textShadowColor: "rgba(0,0,0,.25)"
+        type: "pie",
+        center: ["30%", "50%"],
+        radius: ["56%", "80%"],
+        avoidLabelOverlap: true,
+        itemStyle: {
+          borderColor: chartSurface.value,
+          borderWidth: 2,
+          borderRadius: 4
         },
-        upperLabel: { show: false },
-        itemStyle: { borderColor: chartSurface.value, borderWidth: 3, gapWidth: 3, borderRadius: 6 },
-        levels: [
-          { itemStyle: { borderColor: chartSurface.value, borderWidth: 0, gapWidth: 3 } },
-          { colorSaturation: [0.35, 0.65], itemStyle: { borderColor: chartSurface.value, borderWidth: 2, gapWidth: 2 } }
-        ],
+        label: { show: false },
+        labelLine: { show: false },
+        emphasis: { scale: true, scaleSize: 5 },
         data: rows.map(item => ({
           name: item.label || item.key,
           value: Number(item.bytes_total ?? 0)
@@ -356,6 +426,33 @@ async function loadDevices() {
   }
 }
 
+async function loadRankings() {
+  const params = {
+    metric: "bytes" as const,
+    from: range.value.from,
+    to: range.value.to,
+    sender: sender.value,
+    page: 1,
+    limit: 8
+  };
+  try {
+    const [apps, domains, peers, devs] = await Promise.all([
+      getTop({ ...params, dim: "app" }),
+      getTop({ ...params, dim: "domain" }),
+      getTop({ ...params, dim: "peer" }),
+      getTop({ ...params, dim: "dev" })
+    ]);
+    rankRows.value = {
+      apps: apps?.rows ?? [],
+      domains: domains?.rows ?? [],
+      peers: peers?.rows ?? [],
+      devs: devs?.rows ?? []
+    };
+  } catch {
+    rankRows.value = { apps: [], domains: [], peers: [], devs: [] };
+  }
+}
+
 async function loadOverview() {
   loading.value = true;
   try {
@@ -364,6 +461,7 @@ async function loadOverview() {
       to: range.value.to,
       sender: sender.value
     });
+    void loadRankings();
   } catch {
     data.value = null;
   } finally {
@@ -394,20 +492,58 @@ onMounted(async () => {
   await Promise.all([loadDevices(), loadOverview()]);
 });
 
-function topTableRows(rows?: TopRow[]) {
-  return topRows(rows);
-}
+const rankings = computed(() => {
+  const entries = [
+    {
+      title: "Top 应用",
+      hint: "按总流量",
+      rows: rankRows.value.apps.length ? rankRows.value.apps : data.value?.top_apps,
+      color: chartPalette.value[0]
+    },
+    {
+      title: "Top 域名",
+      hint: "按总流量",
+      rows: rankRows.value.domains.length ? rankRows.value.domains : data.value?.top_domains,
+      color: chartPalette.value[3]
+    },
+    {
+      title: "Top 对端",
+      hint: "按总流量",
+      rows: rankRows.value.peers.length ? rankRows.value.peers : data.value?.top_peers,
+      color: chartPalette.value[1]
+    },
+    {
+      title: "Top 设备",
+      hint: "按总流量",
+      rows: rankRows.value.devs.length ? rankRows.value.devs : data.value?.top_devs,
+      color: chartPalette.value[2]
+    }
+  ];
+  return entries.map(entry => {
+    const rows = (entry.rows ?? []).slice(0, 8);
+    const max = Math.max(1, ...rows.map(row => Number(row.bytes_total ?? 0)));
+    return { ...entry, rows, max };
+  });
+});
 
-const topTables = computed(() => [
-  { title: "Top 应用", rows: topTableRows(data.value?.top_apps) },
-  { title: "Top 域名", rows: topTableRows(data.value?.top_domains) },
-  { title: "Top 对端", rows: topTableRows(data.value?.top_peers) },
-  { title: "Top 设备", rows: topTableRows(data.value?.top_devs) }
-]);
+function rankPercent(row: TopRow, max: number): string {
+  return `${Math.max(3, (Number(row.bytes_total ?? 0) / max) * 100).toFixed(1)}%`;
+}
 </script>
 
 <template>
   <div class="dashboard-page">
+    <div class="page-head">
+      <div class="page-head__copy">
+        <h1>活动总览</h1>
+        <p>{{ rangeLabel }} · {{ sender || "全部设备" }}</p>
+      </div>
+      <div class="page-head__actions">
+        <span class="live-pill"><span class="live-dot" />数据视图</span>
+        <el-button :loading="loading" @click="refresh">刷新</el-button>
+      </div>
+    </div>
+
     <el-alert
       v-if="isSampled"
       class="sampling-alert"
@@ -436,80 +572,103 @@ const topTables = computed(() => [
           :value="item.value"
         />
       </el-select>
-      <el-button class="refresh-btn" :loading="loading" @click="refresh">刷新</el-button>
     </div>
 
     <div v-loading="loading" class="kpi-grid">
-      <el-card v-for="card in kpiCards" :key="card.label" shadow="never" class="kpi-card">
-        <div class="kpi-label">{{ card.label }}</div>
-        <div class="kpi-value">{{ card.value }}</div>
-        <div class="kpi-sub">{{ card.sub }}</div>
-      </el-card>
+      <div v-for="card in kpiCards" :key="card.label" class="kpi-card">
+        <div class="kpi-card__label">{{ card.label }}</div>
+        <div class="kpi-card__value">{{ card.value }}</div>
+        <div class="kpi-card__sub">{{ card.sub }}</div>
+        <Sparkline
+          class="kpi-card__spark"
+          :values="card.values"
+          :color="card.color"
+          :height="30"
+        />
+      </div>
     </div>
 
     <div class="main-grid">
-      <el-card shadow="never" class="panel">
+      <el-card shadow="never" class="panel trend-panel">
         <template #header>
           <div class="panel-head">
-            <span class="panel-title">上下行流量与连接数趋势</span>
-            <el-radio-group v-model="trendMode" size="small">
-              <el-radio-button value="line">趋势</el-radio-button>
-              <el-radio-button value="heatmap">热力</el-radio-button>
-            </el-radio-group>
+            <div class="panel-head__copy">
+              <span class="panel-title">流量与连接趋势</span>
+              <span class="panel-hint">双轴 · 上行 / 下行 / 连接数</span>
+            </div>
+            <el-segmented
+              v-model="trendMode"
+              :options="[
+                { label: '趋势', value: 'line' },
+                { label: '热力', value: 'heatmap' }
+              ]"
+              size="small"
+            />
           </div>
         </template>
-        <ReChart :option="trendMode === 'heatmap' ? heatmapOption : trendOption" :loading="loading" height="340px" />
+        <ReChart
+          :option="trendMode === 'heatmap' ? heatmapOption : trendOption"
+          :loading="loading"
+          height="300px"
+        />
       </el-card>
 
-      <el-card shadow="never" class="panel pie-panel">
+      <el-card shadow="never" class="panel donut-panel">
         <template #header>
           <div class="panel-head">
-            <span class="panel-title">协议流量构成</span>
-            <span class="panel-hint">面积 = 字节数 · 点击色块下钻</span>
+            <div class="panel-head__copy">
+              <span class="panel-title">协议流量构成</span>
+              <span class="panel-hint">按协议字节占比</span>
+            </div>
           </div>
         </template>
-        <ReChart :option="protocolOption" :loading="loading" height="340px" />
+        <div class="donut-wrap">
+          <ReChart :option="protocolOption" :loading="loading" height="300px" />
+          <div v-if="protocolTotal" class="donut-center">
+            <span>总流量</span>
+            <strong>{{ formatBytes(protocolTotal) }}</strong>
+          </div>
+        </div>
       </el-card>
     </div>
 
-    <el-card shadow="never" class="panel top-panel">
-      <template #header>
-        <div class="panel-head">
-          <span class="panel-title">Top 排行</span>
-          <span class="panel-hint">按总流量排序</span>
-        </div>
-      </template>
-      <div class="top-grid">
-        <div v-for="table in topTables" :key="table.title" class="top-block">
-          <div class="top-title">{{ table.title }}</div>
-          <vxe-table
-            :data="table.rows"
-            height="220"
-            size="small"
-            show-overflow
-            :row-config="{ isHover: true }"
-            empty-text="暂无数据"
+    <div class="rank-grid">
+      <section
+        v-for="rank in rankings"
+        :key="rank.title"
+        class="rank-card"
+      >
+        <header class="rank-head">
+          <h3><i class="rank-head__dot" :style="{ background: rank.color }" />{{ rank.title }}</h3>
+          <span>{{ rank.hint }}</span>
+        </header>
+        <div v-if="rank.rows.length" class="rank-list">
+          <div
+            v-for="(row, index) in rank.rows"
+            :key="row.key || row.label"
+            class="rank-item"
           >
-            <vxe-column type="seq" width="46" title="#" />
-            <vxe-column field="label" title="名称" min-width="120">
-              <template #default="{ row }">
-                {{ row.label || row.key || "-" }}
-              </template>
-            </vxe-column>
-            <vxe-column field="bytes_in" title="上行" width="92" align="right">
-              <template #default="{ row }">{{ formatBytes(row.bytes_in) }}</template>
-            </vxe-column>
-            <vxe-column field="bytes_out" title="下行" width="92" align="right">
-              <template #default="{ row }">{{ formatBytes(row.bytes_out) }}</template>
-            </vxe-column>
-            <vxe-column field="bytes_total" title="总流量" width="100" align="right">
-              <template #default="{ row }">{{ formatBytes(row.bytes_total) }}</template>
-            </vxe-column>
-          </vxe-table>
+            <div class="rank-line">
+              <span class="rank-name">
+                <i>{{ index + 1 }}</i>
+                <span>{{ row.label || row.key || "-" }}</span>
+              </span>
+              <span class="rank-value">{{ formatBytes(row.bytes_total) }}</span>
+            </div>
+            <div class="rank-bar">
+              <span
+                :style="{
+                  width: rankPercent(row, rank.max),
+                  background: rank.color
+                }"
+              />
+            </div>
+          </div>
         </div>
-      </div>
-    </el-card>
+        <div v-else class="rank-empty">暂无数据</div>
+      </section>
     </div>
+  </div>
 </template>
 
 <style scoped>
@@ -517,46 +676,62 @@ const topTables = computed(() => [
   display: flex;
   flex-direction: column;
   gap: 12px;
+  width: 100%;
+  max-width: 1680px;
   padding: 16px;
+  margin: 0 auto;
 }
 
 .page-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: baseline;
+  gap: 10px 16px;
+  align-items: flex-end;
   justify-content: space-between;
-  margin-bottom: 0;
 }
 
-.head-title {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-}
-
-.page-title {
+.page-head__copy h1 {
   margin: 0;
-  font-size: 24px;
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
-.page-subtitle {
-  margin: 0;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  word-break: break-all;
+.page-head__copy p {
+  margin: 4px 0 0;
+  font-family: var(--rp-font-mono);
+  font-size: 11px;
+  color: var(--rp-subtle);
 }
 
-.head-actions {
+.page-head__actions {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
 }
 
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+  color: var(--rp-subtle);
+  background: var(--rp-overlay);
+  border-radius: 999px;
+}
+
+.live-dot {
+  width: 5px;
+  height: 5px;
+  background: var(--rp-foam);
+  border-radius: 999px;
+}
+
 .sampling-alert {
-  margin-bottom: 14px;
+  margin: 0;
 }
 
 .filter-bar {
@@ -564,112 +739,280 @@ const topTables = computed(() => [
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
-  padding: 12px 16px;
-  margin-bottom: 0;
-  background: var(--app-card);
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 12px rgba(0, 0, 0, 0.04);
-}
-
-.refresh-btn {
-  margin-left: auto;
+  padding: 10px 12px;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-line);
+  border-radius: var(--rp-radius-card);
 }
 
 .sender-select {
-  width: 240px;
+  width: 220px;
 }
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 0;
 }
 
 .kpi-card {
-  border-radius: 12px;
-}
-
-.kpi-label {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.kpi-value {
-  margin: 8px 0 6px;
-  font-size: 26px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--el-text-color-primary);
-  word-break: break-all;
-}
-
-.kpi-sub {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 122px;
+  padding: 12px 14px 8px;
   overflow: hidden;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-line);
+  border-radius: var(--rp-radius-card);
+}
+
+.kpi-card__label {
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--rp-subtle);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.kpi-card__value {
+  margin-top: 6px;
+  overflow: hidden;
+  font-size: 25px;
+  font-weight: 650;
+  line-height: 1.15;
+  color: var(--rp-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.kpi-card__sub {
+  margin-top: 3px;
+  overflow: hidden;
+  font-size: 10.5px;
+  color: var(--rp-subtle);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kpi-card__spark {
+  margin-top: auto;
+  opacity: 0.9;
+}
+
+.main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
 .panel {
-  margin-bottom: 0;
-  border-radius: 12px;
+  min-width: 0;
+  border-radius: var(--rp-radius-card);
+}
+
+.panel :deep(.el-card__header) {
+  padding: 11px 14px;
+}
+
+.panel :deep(.el-card__body) {
+  padding: 8px 12px 12px;
 }
 
 .panel-head {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
 }
 
+.panel-head__copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+
 .panel-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
+  color: var(--rp-text);
 }
 
 .panel-hint {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+  font-size: 10.5px;
+  color: var(--rp-subtle);
 }
 
-.main-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-  gap: 12px;
-  align-items: stretch;
+.donut-wrap {
+  position: relative;
+  min-height: 300px;
 }
 
-.top-grid {
+.donut-center {
+  position: absolute;
+  top: 50%;
+  left: 30%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  width: 104px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.donut-center span {
+  font-size: 10px;
+  color: var(--rp-subtle);
+}
+
+.donut-center strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--rp-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-.top-title {
-  margin-bottom: 6px;
+.rank-card {
+  min-width: 0;
+  padding: 12px 14px 13px;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-line);
+  border-radius: var(--rp-radius-card);
+}
+
+.rank-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.rank-head h3 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
   font-size: 13px;
   font-weight: 600;
+  color: var(--rp-text);
+}
+
+.rank-head__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+}
+
+.rank-head span {
+  font-size: 10px;
+  color: var(--rp-subtle);
+}
+
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.rank-item {
+  min-width: 0;
+}
+
+.rank-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+
+.rank-name {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--rp-text);
+}
+
+.rank-name i {
+  flex: 0 0 auto;
+  width: 13px;
+  font-family: var(--rp-font-mono);
+  font-size: 9.5px;
+  font-style: normal;
+  color: var(--rp-subtle);
+}
+
+.rank-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-value {
+  flex: 0 0 auto;
+  font-family: var(--rp-font-mono);
+  font-size: 10.5px;
+  color: var(--rp-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-bar {
+  height: 3px;
+  overflow: hidden;
+  background: var(--rp-hl-low);
+  border-radius: 999px;
+}
+
+.rank-bar span {
+  display: block;
+  height: 100%;
+  opacity: 0.72;
+  border-radius: 999px;
+}
+
+.rank-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 118px;
+  font-size: 11px;
+  color: var(--rp-muted);
+  border: 1px dashed var(--rp-line);
+  border-radius: 6px;
 }
 
 @media (width <= 1200px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .main-grid {
     grid-template-columns: 1fr;
   }
 }
 
-@media (width <= 1100px) {
-  .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (width <= 768px) {
-  .top-grid,
-  .kpi-grid {
+  .dashboard-page {
+    padding: 12px;
+  }
+
+  .kpi-grid,
+  .rank-grid {
     grid-template-columns: 1fr;
   }
 

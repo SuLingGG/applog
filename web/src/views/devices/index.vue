@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import AppPager from "@/components/AppPager/index.vue";
 import { useRouter } from "vue-router";
 import QueryForm from "@/components/QueryForm/index.vue";
+import PageInsight, { type InsightItem } from "@/components/PageInsight/index.vue";
 import {
   getDevices,
   getTop,
@@ -33,6 +34,46 @@ const sortOrder = ref<"asc" | "desc">("desc");
 const senders = computed(() =>
   devices.value.map(item => ({ label: item.sender, value: item.sender }))
 );
+
+const pageInsights = computed<InsightItem[]>(() => {
+  const list = rows.value;
+  const pageTotal = list.reduce((sum, row) => sum + Number(row.bytes_total ?? 0), 0);
+  const inbound = list.reduce((sum, row) => sum + Number(row.bytes_in ?? 0), 0);
+  const outbound = list.reduce((sum, row) => sum + Number(row.bytes_out ?? 0), 0);
+  const first = list[0];
+  return [
+    {
+      label: "当前页设备",
+      value: formatNumber(list.length),
+      hint: `全部 ${formatNumber(total.value)} 台`,
+      color: "var(--rp-c1)",
+      progress: total.value ? (list.length / total.value) * 100 : undefined
+    },
+    {
+      label: "当前页流量",
+      value: formatBytes(pageTotal),
+      hint: `平均 ${formatBytes(list.length ? pageTotal / list.length : 0)}/台`,
+      color: "var(--rp-c2)"
+    },
+    {
+      label: "流量首位",
+      value: first ? formatBytes(first.bytes_total) : "暂无",
+      hint: first ? first.label || first.key : "暂无数据",
+      color: "var(--rp-c4)",
+      progress: pageTotal ? (Number(first?.bytes_total ?? 0) / pageTotal) * 100 : undefined
+    },
+    {
+      label: "上下行构成",
+      value: inbound >= outbound ? "上行更多" : "下行更多",
+      hint: `上行 ${formatBytes(inbound)} · 下行 ${formatBytes(outbound)}`,
+      color: "var(--rp-c3)",
+      segments: [
+        { label: "上行", value: inbound, color: "var(--rp-c4)" },
+        { label: "下行", value: outbound, color: "var(--rp-c2)" }
+      ]
+    }
+  ];
+});
 
 async function loadDevices() {
   try {
@@ -125,6 +166,8 @@ onMounted(async () => {
         </el-form-item>
       </QueryForm>
 
+    <PageInsight :items="pageInsights" />
+
     <el-card shadow="never" class="table-card">
       
       <div class="table-fill">
@@ -195,7 +238,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - var(--app-header-height, 56px));
+  height: calc(100vh - var(--app-header-height, 52px));
   overflow: hidden;
   padding: 16px;
   box-sizing: border-box;
@@ -225,7 +268,7 @@ onMounted(async () => {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  border-radius: 12px;
+  border-radius: var(--rp-radius-card);
 }
 
 .table-card :deep(.el-card__body) {
