@@ -38,6 +38,10 @@
 - `GET /metrics` 输出 Prometheus 文本指标（存活、库大小、ingest 错误数、最近接收时间、分区数）。
 - 保留期集成测试覆盖 40 天前 flow 分区 DROP 且快照分区保留；README 补指标与备份/恢复说明。
 
+### 新增
+
+- 增加 30 天/百万级 flow 压测脚本与性能基线：Top 30d p95 2ms、会话 7d p95 1ms、总览 30d p95 9ms；查询计划走分区索引，无全表扫。
+
 ### 修复
 
 - 兼容 appdpi `c0596ca` 的 Authorization 头缺少 CRLF 的缺陷，避免启用 token 时 ingest 永久 401、spool 无法排空。
