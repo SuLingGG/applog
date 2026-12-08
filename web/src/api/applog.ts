@@ -558,3 +558,45 @@ export const getBehavior = (params: {
   http.request<BehaviorResult>("get", "/api/v1/assets/behavior", {
     params: cleanParams(params)
   });
+
+export interface TrafficPolicyRow {
+  policy_id: number;
+  kind: string;
+  mode: string;
+  app?: string;
+  hits: number;
+  devices: number;
+  dsts: number;
+  first: string;
+  last: string;
+}
+
+export interface TrafficIntelResult {
+  from: string;
+  to: string;
+  total: number;
+  devices: number;
+  policies: number;
+  dryrun: number;
+  policy_rows: TrafficPolicyRow[];
+  device_rows: Array<{ dev: string; hits: number; policies: number; dsts: number; first: string; last: string }>;
+}
+
+export const getTrafficIntel = (params: { from: string; to: string; sender?: string; limit?: number }) =>
+  http.request<TrafficIntelResult>("get", "/api/v1/traffic/intel", {
+    params: cleanParams(params)
+  });
+
+export interface AnomalyItem {
+  kind: string;
+  severity: "warn" | "info";
+  entity: string;
+  metric: string;
+  value: number;
+  detail: string;
+}
+
+export const getAnomalies = (params: { from: string; to: string; sender?: string }) =>
+  http.request<{ from: string; to: string; items: AnomalyItem[] }>("get", "/api/v1/anomalies", {
+    params: cleanParams(params)
+  });

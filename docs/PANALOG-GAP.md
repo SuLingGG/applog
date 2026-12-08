@@ -9,7 +9,7 @@ appdpi 没有的数据不伪造。
 |---|---|---|
 | 流量概况、上下行/连接数趋势 | 总览 KPI + 趋势 + 协议 treemap + Top | 已对齐 |
 | Top 用户/应用/域名/对端/端口/接口 | `/top` 六维度，服务端分页/排序/导出；平均速率、应用分类 | 已对齐 |
-| Top 区域/运营商、IP 归属 | Top `country`/`isp` 维度已实现，等待 appdpi 发字段 | applog 侧已就绪；字段清单见 `APPDI-CHANGES.md` |
+| Top 区域/运营商、IP 归属 | Top `country`/`isp` 维度已实现，等待 appdpi 发字段 | 已就绪；字段清单见 `APPDI-CHANGES.md` |
 | 接口统计 | Top「接口」维度（flow_events 按 ifname 聚合）；会话支持 ifname 过滤 | 已对齐 MVP |
 | 会话日志（五元组/起止/上下行/重传/时延/接口/MAC） | 会话检索 + 详情含 last_seen/end/rtt/clnt/mss/retrans/ifname/mac | 已对齐 |
 | DNS 明细（域名/类型/A/RCODE/服务器/MAC） | DNS 检索全字段 | 已对齐 |
