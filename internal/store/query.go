@@ -144,6 +144,12 @@ func (s *Store) topFlowDim(ctx context.Context, q TopQuery, col string) (TopResu
 	if q.Limit > 200 {
 		q.Limit = 200
 	}
+	colExpr := col
+	if col == "country" {
+		// appdpi 少数记录把 country 写成 “国家\t省\t市\t区县”，
+		// 聚合时取第一段，避免同一国家被拆成多行。
+		colExpr = "split_part(country, E'\t', 1)"
+	}
 	args := []any{q.From, q.To}
 	conds := []string{"ts>=$1", "ts<$2"}
 	if q.Sender != "" {
@@ -152,7 +158,13 @@ func (s *Store) topFlowDim(ctx context.Context, q TopQuery, col string) (TopResu
 	}
 	if q.Search != "" {
 		args = append(args, "%"+q.Search+"%")
-		conds = append(conds, fmt.Sprintf(col+" ILIKE $%d", len(args)))
+		conds = append(conds, fmt.Sprintf(colExpr+" ILIKE $%d", len(args)))
+	}
+	if col == "country" {
+		// 公网国家才有意义；IANA/局域网/特殊地址不是真实国家，
+		// 不能靠“非空”把它们算进国家 Top。
+		conds = append(conds, "NULLIF(btrim(country),'') IS NOT NULL",
+			"country NOT IN ('IANA','局域网','IANA特殊地址')")
 	}
 	orderExpr := "sum(COALESCE(bytes_total,0))"
 	switch q.Sort {
@@ -170,9 +182,9 @@ func (s *Store) topFlowDim(ctx context.Context, q TopQuery, col string) (TopResu
 		orderDir = "ASC"
 	}
 	args = append(args, q.Limit, (q.Page-1)*q.Limit)
-	sql := fmt.Sprintf(`SELECT COALESCE(NULLIF(`+col+`,''),'未知') AS key,
+	sql := fmt.Sprintf(`SELECT COALESCE(NULLIF(`+colExpr+`,''),'未知') AS key,
 			0 AS app_id,
-			COALESCE(NULLIF(`+col+`,''),'未知') AS label,
+			COALESCE(NULLIF(`+colExpr+`,''),'未知') AS label,
 			'' AS app_category,
 			COALESCE(sum(bytes_c2s),0), COALESCE(sum(bytes_s2c),0),
 			COALESCE(sum(bytes_total),0),
