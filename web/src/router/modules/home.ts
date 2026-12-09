@@ -40,6 +40,24 @@ export default {
       }
     },
     {
+      path: "/session-structure",
+      name: "SessionStructure",
+      component: () => import("@/views/sessionStructure/index.vue"),
+      meta: {
+        title: "会话结构",
+        icon: "ep/data-line"
+      }
+    },
+    {
+      path: "/peer-structure",
+      name: "PeerStructure",
+      component: () => import("@/views/peerStructure/index.vue"),
+      meta: {
+        title: "对端流量结构",
+        icon: "ep/share"
+      }
+    },
+    {
       path: "/domain-intel",
       name: "DomainIntel",
       component: () => import("@/views/domainIntel/index.vue"),
@@ -109,6 +127,15 @@ export default {
       meta: {
         title: "内网设备",
         icon: "ep/monitor"
+      }
+    },
+    {
+      path: "/device-concurrency",
+      name: "DeviceConcurrency",
+      component: () => import("@/views/deviceConcurrency/index.vue"),
+      meta: {
+        title: "设备并发基线",
+        icon: "ep/cpu"
       }
     },
     {

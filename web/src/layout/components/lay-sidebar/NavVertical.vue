@@ -45,12 +45,12 @@ const NAV_GROUPS = [
   {
     key: "traffic",
     title: "流量观测",
-    paths: ["/top", "/sessions", "/traffic-intel", "/traffic"]
+    paths: ["/top", "/sessions", "/session-structure", "/peer-structure", "/traffic-intel", "/traffic"]
   },
   {
     key: "domain-device",
     title: "域名与设备",
-    paths: ["/domain-intel", "/dns", "/dns-analysis", "/devices", "/behavior", "/assets"]
+    paths: ["/domain-intel", "/dns", "/dns-analysis", "/devices", "/device-concurrency", "/behavior", "/assets"]
   },
   {
     key: "governance",

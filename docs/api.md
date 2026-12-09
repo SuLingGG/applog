@@ -150,6 +150,12 @@
 
 keyset 分页：`next_cursor` 是不透明字符串，原样回传即可。
 
+`GET /api/v1/sessions/structure` 参数 `from to sender limit`：
+返回会话总数、`dur_known/short_1s/long_60s/p50/p95`、`bytes_up/bytes_down/pkts`、
+`duration_rows`、`size_rows` 与 `longest`（长连接 Top）。`dur_ms` 只有约 67%
+的流有值，短/长占比以总会话为分母，p50/p95 以有时长样本为分母；flow 可能采样，
+页面必须标采样与覆盖率。
+
 ## DNS / 策略事件
 
 `GET /api/v1/dns` 参数 `from to sender dev qname qtype rcode app_id limit cursor`，
@@ -165,6 +171,11 @@ NOERROR，也不能只算 NXDOMAIN。
 在 60 秒内再次查询为“重复解析”，返回 `queries/repeat_queries/pairs/repeated_pairs/
 repeat_rate/window_seconds` 与 Top 明细。DNS 日志没有查询开始时间、TTL 或
 `cache_hit`，该指标只能表示“缓存未命中/重试候选”，不能称为缓存命中率。
+
+`GET /api/v1/peers/structure` 参数 `from to sender limit`：
+从 agg 表按对端聚合，返回 `peers/total_bytes/total_flows/in_pct/top1_share/
+top5_share/top10_share` 与 `rows`（peer/bytes_in/bytes_out/bytes_total/flows/devices/
+share/in_pct）。`bytes_in` 是下行（s2c）、`bytes_out` 是上行（c2s），`in_pct` 为下行占比；只用已有 peer flows/bytes，对端地理/ASN 尚未入库。
 
 `GET /api/v1/traffic` 参数 `from to sender dev dst flow_id type action phase mode policy_id limit cursor`。
 行对象在旧字段（`type/desc/appname/appcname`）之外，透出 appdpi schema=2 的
@@ -183,6 +194,12 @@ conns, in_bytes, out_bytes, in_bps, out_bps, last_ts`；缺失字段为 `null`�
 `GET /api/v1/devices` → `{"rows":[{"sender":"...","schema_version":2,"engine":"1.0.0",
 "rulepack":"...","app_top_n":8,"geoip":"...","sampling":{...},
 "capabilities_by_type":{...},"first_seen":"...","last_seen":"..."}]}`
+
+`GET /api/v1/devices/concurrency` 参数 `from to sender limit`：
+从 ip 快照计算设备并发基线，返回 `devices/active_devices/total_samples/p50/p95/peak`
+与 `rows`（dev/mac/bridge/samples/active_samples/p50/p95/peak/peak_ratio/online_ms/
+last_seen）。`conns=0` 是离线/空闲，不计入 p50/p95 分母；`p50/p95` 使用 `conns>0`
+的活跃样本。
 
 `GET /api/v1/quality?from&to` → `{"batches":0,"records":0,"accepted":0,
 "duplicates":0,"rejected":0,"expired":0,"last_batch_at":null,

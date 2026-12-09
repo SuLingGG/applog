@@ -30,6 +30,12 @@ body {
   box-shadow: none;
 }
 
+/* Element Plus 的 .el-card 在 dark 下会把 --el-card-bg-color 指到 overlay，
+   这里用更高特异性锁定统一 surface，避免卡片比页面其他面板更亮。 */
+.el-card.el-card {
+  background-color: var(--rp-surface);
+}
+
 .el-card__header {
   padding: 14px 16px;
   border-bottom: 1px solid var(--rp-line);

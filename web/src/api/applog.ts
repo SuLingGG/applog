@@ -701,6 +701,125 @@ export const getBehavior = (params: {
     params: cleanParams(params)
   });
 
+/** 设备并发基线（GET /api/v1/devices/concurrency） */
+export interface DeviceConcurrencyRow {
+  dev: string;
+  mac?: string;
+  bridge?: string;
+  samples: number;
+  active_samples: number;
+  p50: number;
+  p95: number;
+  peak: number;
+  peak_ratio: number;
+  online_ms: number;
+  last_seen?: string;
+}
+
+export interface DeviceConcurrencyResult {
+  from: string;
+  to: string;
+  devices: number;
+  active_devices: number;
+  total_samples: number;
+  p50: number;
+  p95: number;
+  peak: number;
+  rows: DeviceConcurrencyRow[];
+}
+
+export const getDeviceConcurrency = (params: {
+  from: string;
+  to: string;
+  sender?: string;
+  limit?: number;
+}) =>
+  http.request<DeviceConcurrencyResult>("get", "/api/v1/devices/concurrency", {
+    params: cleanParams(params)
+  });
+
+/** 对端流量结构（GET /api/v1/peers/structure） */
+export interface PeerStructureRow {
+  peer: string;
+  bytes_in: number;
+  bytes_out: number;
+  bytes_total: number;
+  flows: number;
+  devices: number;
+  share: number;
+  in_pct: number;
+}
+
+export interface PeerStructureResult {
+  from: string;
+  to: string;
+  peers: number;
+  total_bytes: number;
+  total_flows: number;
+  in_pct: number;
+  top1_share: number;
+  top5_share: number;
+  top10_share: number;
+  rows: PeerStructureRow[];
+}
+
+export const getPeerStructure = (params: {
+  from: string;
+  to: string;
+  sender?: string;
+  limit?: number;
+}) =>
+  http.request<PeerStructureResult>("get", "/api/v1/peers/structure", {
+    params: cleanParams(params)
+  });
+
+/** 会话结构（GET /api/v1/sessions/structure） */
+export interface StructureBucket {
+  key: string;
+  label: string;
+  flows: number;
+  bytes: number;
+  pct: number;
+}
+
+export interface SessionStructureRow {
+  ts: string;
+  dev: string;
+  peer: string;
+  ifname?: string;
+  dur_ms: number;
+  bytes_total: number;
+  app_name?: string;
+  domain?: string;
+}
+
+export interface SessionStructureResult {
+  from: string;
+  to: string;
+  flows: number;
+  dur_known: number;
+  short_1s: number;
+  long_60s: number;
+  p50: number;
+  p95: number;
+  bytes_up: number;
+  bytes_down: number;
+  pkts: number;
+  duration_rows: StructureBucket[];
+  size_rows: StructureBucket[];
+  longest: SessionStructureRow[];
+}
+
+export const getSessionStructure = (params: {
+  from: string;
+  to: string;
+  sender?: string;
+  limit?: number;
+}) =>
+  http.request<SessionStructureResult>("get", "/api/v1/sessions/structure", {
+    params: cleanParams(params)
+  });
+
 export interface TrafficPolicyRow {
   policy_id: number;
   kind: string;

@@ -22,6 +22,29 @@
 - IP↔MAC / MAC↔IP 冲突：基于 ip 快照窗口内 distinct。
 - 短连接：`dur_ms < 1000`。
 
+## 设备并发基线 `/device-concurrency`
+
+- 数据：ip 快照的 `conns`、`online_ms`、`mac`、`bridge`。
+- 口径：`devices` 是窗口内有快照的设备；`active_devices` 是 `conns>0` 的设备；
+  全局与单设备 p50/p95 只统计 `conns>0` 的活跃样本，`conns=0` 视为离线/空闲，
+  不是缺失；峰值取单设备单样本最大值。
+- 用途：判断“多少设备、多少并发”是常态，而不是用峰值代表全天。
+
+## 对端流量结构 `/peer-structure`
+
+- 数据：agg 表 `kind='peer'` 的 `flows/bytes_in/bytes_out`。
+- 口径：`bytes_in` 是下行（s2c），`bytes_out` 是上行（c2s）；`in_pct` 是下行占比。
+  `top1/top5/top10_share` 基于窗口内全部对端总流量；表只展示 Top 50。
+- 边界：对端当前只有 IP，没有 ASN/国家/省字段；不能把 IP 当资产或地理结论。
+
+## 会话结构 `/session-structure`
+
+- 数据：`flow_events` 的 `dur_ms/bytes_c2s/bytes_s2c/pkts/ifname/app_name/domain`。
+- 口径：`dur_ms` 只有约 67% 的流有值；短/长占比以总会话为分母，p50/p95 以
+  有时长样本为分母；flow 可能采样。应用/域名是 20%–50% 特征列，只展示，不做
+  全局分母。
+- 视图：时长/大小分布、长连接 Top；不把单条长连接当异常。
+
 ## 策略分析 `/traffic-intel`
 
 - 按 policy/kind/mode 与设备聚合；dryrun 单独计数。
