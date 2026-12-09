@@ -25,7 +25,7 @@ onKeyStroke(["k", "K"], event => {
       @click="handleSearch"
     >
       <IconifyIconOffline icon="ri/search-line" class="command-search__icon" />
-      <span class="command-search__placeholder">搜索页面、设备、域名…</span>
+      <span class="command-search__placeholder">搜索页面 / 菜单…</span>
       <kbd class="command-search__kbd">Ctrl K</kbd>
     </button>
     <SearchModal v-model:value="show" />

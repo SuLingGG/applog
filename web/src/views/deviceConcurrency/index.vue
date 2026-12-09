@@ -35,7 +35,6 @@ const insights = computed<InsightItem[]>(() => {
       value: formatNumber(d.active_devices),
       hint: `占 ${activeRate.toFixed(1)}% · conns > 0`,
       color: "var(--rp-foam)",
-      progress: activeRate
     },
     {
       label: "活跃并发 P95",

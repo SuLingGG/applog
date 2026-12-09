@@ -45,7 +45,7 @@ export default {
       component: () => import("@/views/sessionStructure/index.vue"),
       meta: {
         title: "会话结构",
-        icon: "ep/data-line"
+        icon: "ep/pie-chart"
       }
     },
     {
@@ -99,7 +99,7 @@ export default {
       component: () => import("@/views/trafficIntel/index.vue"),
       meta: {
         title: "策略分析",
-        icon: "ep/data-line"
+        icon: "ep/operation"
       }
     },
     {
@@ -108,7 +108,7 @@ export default {
       component: () => import("@/views/traffic/index.vue"),
       meta: {
         title: "策略事件",
-        icon: "ep/warning"
+        icon: "ep/bell"
       }
     },
     {
@@ -135,7 +135,7 @@ export default {
       component: () => import("@/views/deviceConcurrency/index.vue"),
       meta: {
         title: "设备并发基线",
-        icon: "ep/cpu"
+        icon: "ep/timer"
       }
     },
     {
@@ -144,7 +144,7 @@ export default {
       component: () => import("@/views/assets/index.vue"),
       meta: {
         title: "设备资产",
-        icon: "ep/cpu"
+        icon: "ep/box"
       }
     },
     {
@@ -199,7 +199,7 @@ export default {
       component: () => import("@/views/quality/index.vue"),
       meta: {
         title: "数据质量",
-        icon: "ep/data-line"
+        icon: "ep/circle-check"
       }
     },
     {

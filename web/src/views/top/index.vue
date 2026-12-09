@@ -36,6 +36,10 @@ const queryText = (key: string): string => {
 const loading = ref(false);
 const devices = ref<DeviceRow[]>([]);
 const rows = ref<TopRow[]>([]);
+// 应用/域名维度没有方向字段，避免渲染两列全空。
+const hasDirection = computed(() =>
+  rows.value.some(row => row.bytes_in !== undefined || row.bytes_out !== undefined)
+);
 
 const pageInsights = computed<InsightItem[]>(() => {
   const list = rows.value;
@@ -54,14 +58,12 @@ const pageInsights = computed<InsightItem[]>(() => {
       value: `${firstShare.toFixed(1)}%`,
       hint: first ? first.label || first.key : "暂无数据",
       color: "var(--rp-c4)",
-      progress: firstShare
     },
     {
       label: "当前页条目",
       value: formatNumber(list.length),
       hint: `共 ${formatNumber(total.value)} 条`,
       color: "var(--rp-c2)",
-      progress: total.value ? (list.length / total.value) * 100 : undefined
     },
     {
       label: "平均每条",
@@ -103,8 +105,8 @@ const dimOptions: Array<{ label: string; value: TopDim }> = [
 
 const metricOptions: Array<{ label: string; value: TopMetric }> = [
   { label: "总流量", value: "bytes" },
-  { label: "上行流量", value: "bytes_in" },
-  { label: "下行流量", value: "bytes_out" },
+  { label: "下行流量", value: "bytes_in" },
+  { label: "上行流量", value: "bytes_out" },
   { label: "包数", value: "pkts" },
   { label: "流数", value: "flows" },
   { label: "连接数", value: "conns" },
@@ -408,10 +410,10 @@ onMounted(async () => {
           title="分类"
           width="130"
         />
-        <vxe-column field="bytes_in" title="上行" width="120" align="right" sortable>
+        <vxe-column field="bytes_in" title="下行" width="120" align="right" sortable v-if="hasDirection">
           <template #default="{ row }">{{ formatBytes(row.bytes_in) }}</template>
         </vxe-column>
-        <vxe-column field="bytes_out" title="下行" width="120" align="right" sortable>
+        <vxe-column field="bytes_out" title="上行" width="120" align="right" sortable v-if="hasDirection">
           <template #default="{ row }">{{ formatBytes(row.bytes_out) }}</template>
         </vxe-column>
         <vxe-column field="bytes_total" title="总流量" width="130" align="right" sortable>
@@ -426,16 +428,16 @@ onMounted(async () => {
         <vxe-column field="conns_max" title="连接数" width="100" align="right" :sortable="filters.dim !== 'ifname'">
           <template #default="{ row }">{{ formatNumber(row.conns_max) }}</template>
         </vxe-column>
-        <vxe-column field="rate_in_max" title="峰值上行速率" width="140" align="right" :sortable="filters.dim !== 'ifname'">
+        <vxe-column field="rate_in_max" title="峰值下行速率" width="140" align="right" :sortable="filters.dim !== 'ifname'">
           <template #default="{ row }">{{ formatRate(row.rate_in_max) }}</template>
         </vxe-column>
-        <vxe-column field="rate_out_max" title="峰值下行速率" width="140" align="right" :sortable="filters.dim !== 'ifname'">
+        <vxe-column field="rate_out_max" title="峰值上行速率" width="140" align="right" :sortable="filters.dim !== 'ifname'">
           <template #default="{ row }">{{ formatRate(row.rate_out_max) }}</template>
         </vxe-column>
-        <vxe-column field="avg_in_bps" title="平均上行速率" width="140" align="right">
+        <vxe-column field="avg_in_bps" title="平均下行速率" width="140" align="right">
           <template #default="{ row }">{{ formatRate(row.avg_in_bps) }}</template>
         </vxe-column>
-        <vxe-column field="avg_out_bps" title="平均下行速率" width="140" align="right">
+        <vxe-column field="avg_out_bps" title="平均上行速率" width="140" align="right">
           <template #default="{ row }">{{ formatRate(row.avg_out_bps) }}</template>
         </vxe-column>
         <vxe-column field="samples" title="采样数" width="100" align="right" />
@@ -507,7 +509,6 @@ onMounted(async () => {
   gap: 10px;
   align-items: center;
   padding: 14px 16px;
-  margin-bottom: 14px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: var(--rp-radius-card);

@@ -64,7 +64,7 @@ onMounted(async () => {
   <div class="behavior-page">
     <QueryForm :loading="loading" @search="handleSearch" @reset="reset">
       <el-form-item label="设备">
-        <el-select v-model="filters.sender" clearable placeholder="全部 sender" style="width: 210px">
+        <el-select v-model="filters.sender" clearable placeholder="全部采集端" style="width: 210px">
           <el-option v-for="item in senders" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>
@@ -93,7 +93,7 @@ onMounted(async () => {
       <div class="table-fill">
         <vxe-table :data="rows" :loading="loading" height="100%" size="medium" show-overflow empty-text="暂无设备行为">
           <vxe-column field="dev" title="内网 IP" width="140" />
-          <vxe-column field="hostname" title="主机名" min-width="150" />
+          <vxe-column v-if="rows.some(row => !!row.hostname)" field="hostname" title="主机名" min-width="150" />
           <vxe-column field="mac" title="MAC" width="150" />
           <vxe-column field="flows" title="流数" width="90" align="right">
             <template #default="{ row }">{{ formatNumber(row.flows) }}</template>
@@ -139,9 +139,9 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - 56px);
+  height: calc(100vh - var(--app-header-height, 52px));
   overflow: hidden;
-  padding-bottom: 16px;
+  padding: 16px;
 }
 .kpi-row {
   display: grid;

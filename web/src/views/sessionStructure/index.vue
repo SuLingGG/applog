@@ -38,14 +38,12 @@ const insights = computed<InsightItem[]>(() => {
       value: pct(d.short_1s, d.flows),
       hint: `<1s · ${formatNumber(d.short_1s)} 条`,
       color: "var(--rp-c3)",
-      progress: d.flows ? (d.short_1s / d.flows) * 100 : 0
     },
     {
       label: "长会话",
       value: pct(d.long_60s, d.flows),
       hint: `≥60s · ${formatNumber(d.long_60s)} 条`,
       color: "var(--rp-gold)",
-      progress: d.flows ? (d.long_60s / d.flows) * 100 : 0
     },
     {
       label: "P95 时长",
@@ -222,7 +220,7 @@ onMounted(() => {
 }
 
 .panel :deep(.el-card__header) {
-  padding: 10px 14px;
+  padding: 14px 16px;
   font-size: 13px;
   font-weight: 600;
 }

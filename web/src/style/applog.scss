@@ -130,7 +130,7 @@ body {
   --vxe-ui-font-primary-color: var(--rp-pine);
   --vxe-ui-layout-background-color: var(--rp-surface);
   --vxe-ui-table-background-color: var(--rp-surface);
-  --vxe-ui-table-header-background-color: var(--rp-base);
+  --vxe-ui-table-header-background-color: var(--rp-overlay);
   --vxe-ui-table-row-hover-background-color: var(--rp-hl-low);
   --vxe-ui-table-row-striped-background-color: var(--rp-hl-low);
   --vxe-ui-table-row-current-background-color: var(--rp-hl-low);
@@ -144,6 +144,14 @@ body {
 .vxe-table .vxe-table--header-wrapper,
 .vxe-table .vxe-header--column,
 .vxe-table .vxe-table--header {
+  background: var(--rp-overlay) !important;
+}
+
+/* --rp-overlay 在暗色是半透明白；叠在 VXE 多层表头容器上会变浅灰。
+   暗色表头改用 base，保持和卡片一致的深色层级。 */
+html.dark .vxe-table .vxe-table--header-wrapper,
+html.dark .vxe-table .vxe-header--column,
+html.dark .vxe-table .vxe-table--header {
   background: var(--rp-base) !important;
 }
 
@@ -207,6 +215,10 @@ body {
 }
 
 .table-card {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -460,14 +472,6 @@ body[layout="vertical"] .app-wrapper:not(.hideSidebar) {
   box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
 }
 
-/* 所有列表页共用：卡片撑满剩余高度，表体才能拿到真实高度 */
-.table-card {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-height: 0;
-}
-
 .table-card > .el-card__body {
   display: flex;
   flex: 1 1 0;
@@ -480,6 +484,33 @@ body[layout="vertical"] .app-wrapper:not(.hideSidebar) {
   flex: 1 1 0;
   min-height: 0;
   height: 100%;
+}
+
+/* VXE 的横向滚动默认由虚拟 x-handle 代理，但当前版本在固定右列场景下
+   body 内层已经是 overflow-x:scroll；把内层恢复为可滚动的原生容器，
+   并收起不可用的虚拟 x 条，避免宽表右侧列不可达。 */
+.vxe-table--body-inner-wrapper {
+  overflow-x: auto !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--rp-hl-high) transparent;
+}
+
+.vxe-table--body-inner-wrapper::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.vxe-table--body-inner-wrapper::-webkit-scrollbar-thumb {
+  background: var(--rp-hl-high);
+  border-radius: 5px;
+}
+
+.vxe-table--body-inner-wrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.vxe-table--scroll-x-virtual {
+  display: none !important;
 }
 
 .fixed-header .navbar .breadcrumb-container {

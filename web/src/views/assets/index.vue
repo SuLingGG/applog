@@ -15,6 +15,12 @@ const senders = computed(() =>
   devices.value.map(item => ({ label: item.sender || "未知 sender", value: item.sender }))
 );
 
+const hasField = (field: keyof AssetRow) => {
+  if (!rows.value.length) return false;
+  const filled = rows.value.filter(row => Boolean(row[field])).length;
+  return filled / rows.value.length >= 0.2;
+};
+
 async function load() {
   loading.value = true;
   try {
@@ -61,7 +67,7 @@ onMounted(async () => {
   <div class="assets-page">
     <QueryForm :loading="loading" @search="load" @reset="reset">
       <el-form-item label="设备">
-        <el-select v-model="filters.sender" clearable placeholder="全部 sender" style="width: 210px">
+        <el-select v-model="filters.sender" clearable placeholder="全部采集端" style="width: 210px">
           <el-option v-for="item in senders" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>
@@ -82,11 +88,11 @@ onMounted(async () => {
           empty-text="暂无设备资产（检查 ip 快照是否开启）"
         >
           <vxe-column field="dev" title="内网 IP" width="140" />
-          <vxe-column field="hostname" title="主机名" min-width="160" />
+          <vxe-column v-if="hasField('hostname')" field="hostname" title="主机名" min-width="160" />
           <vxe-column field="mac" title="MAC" width="150" />
-          <vxe-column field="vendor" title="厂商" width="110" />
+          <vxe-column v-if="hasField('vendor')" field="vendor" title="厂商" width="110" />
           <vxe-column field="bridge" title="网桥" width="110" />
-          <vxe-column field="vlan" title="VLAN" width="80" align="right" />
+          <vxe-column v-if="hasField('vlan')" field="vlan" title="VLAN" width="80" align="right" />
           <vxe-column field="ipver" title="IPv" width="70" align="right" />
           <vxe-column field="online_ms" title="在线时长" width="100" align="right">
             <template #default="{ row }">{{ online(row.online_ms) }}</template>
@@ -101,19 +107,19 @@ onMounted(async () => {
           <vxe-column field="conns" title="连接数" width="90" align="right">
             <template #default="{ row }">{{ formatNumber(row.conns) }}</template>
           </vxe-column>
-          <vxe-column field="in_bps" title="当前上行" width="110" align="right">
+          <vxe-column field="in_bps" title="当前下行" width="110" align="right">
             <template #default="{ row }">{{ formatRate(row.in_bps) }}</template>
           </vxe-column>
-          <vxe-column field="out_bps" title="当前下行" width="110" align="right">
+          <vxe-column field="out_bps" title="当前上行" width="110" align="right">
             <template #default="{ row }">{{ formatRate(row.out_bps) }}</template>
           </vxe-column>
-          <vxe-column field="in_bytes" title="累计上行" width="110" align="right">
+          <vxe-column field="in_bytes" title="累计下行" width="110" align="right">
             <template #default="{ row }">{{ formatBytes(row.in_bytes) }}</template>
           </vxe-column>
-          <vxe-column field="out_bytes" title="累计下行" width="110" align="right">
+          <vxe-column field="out_bytes" title="累计上行" width="110" align="right">
             <template #default="{ row }">{{ formatBytes(row.out_bytes) }}</template>
           </vxe-column>
-          <vxe-column field="inblacklist" title="黑名单" width="90" align="center">
+          <vxe-column v-if="hasField('inblacklist')" field="inblacklist" title="黑名单" width="90" align="center">
             <template #default="{ row }">
               <el-tag v-if="row.inblacklist === 1" type="danger" size="small">是</el-tag>
               <span v-else>—</span>
@@ -133,9 +139,9 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - 56px);
+  height: calc(100vh - var(--app-header-height, 52px));
   overflow: hidden;
-  padding-bottom: 16px;
+  padding: 16px;
 }
 .table-card {
   flex: 1;

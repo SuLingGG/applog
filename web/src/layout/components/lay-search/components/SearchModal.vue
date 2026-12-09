@@ -289,7 +289,7 @@ onKeyStroke("ArrowDown", handleDown);
       v-model="keyword"
       size="large"
       clearable
-      placeholder="搜索菜单（支持拼音搜索）"
+      placeholder="搜索页面 / 菜单（支持拼音）"
       @input="handleSearch"
     >
       <template #prefix>

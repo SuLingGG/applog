@@ -97,7 +97,6 @@ const pageInsights = computed<InsightItem[]>(() => {
       value: formatNumber(list.length),
       hint: `${formatNumber(devices)} 台设备 · ${formatNumber(policies)} 条策略`,
       color: "var(--rp-c1)",
-      progress: list.length ? (devices / Math.max(1, list.length)) * 100 : undefined
     },
     {
       label: "当前页策略流量",
@@ -117,7 +116,6 @@ const pageInsights = computed<InsightItem[]>(() => {
       value: list.length ? `${((deny / list.length) * 100).toFixed(1)}%` : "0.0%",
       hint: deny ? `${formatNumber(deny)} 条 deny` : "当前页无阻断",
       color: deny ? "var(--rp-love)" : "var(--rp-foam)",
-      progress: list.length ? (deny / list.length) * 100 : undefined
     }
   ];
 });
@@ -191,12 +189,12 @@ onMounted(async () => {
   <div class="traffic-page">
 <QueryForm :loading="loading" @search="handleSearch" @reset="handleReset">
         <el-form-item label="设备">
-          <el-select v-model="filters.sender" clearable placeholder="全部 sender" style="width: 200px">
+          <el-select v-model="filters.sender" clearable placeholder="全部采集端" style="width: 200px">
             <el-option v-for="item in senders" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="内网 IP">
-          <el-input v-model="filters.dev" clearable placeholder="dev" style="width: 150px" />
+          <el-input v-model="filters.dev" clearable placeholder="如 192.168.1.10" style="width: 150px" />
         </el-form-item>
         <el-form-item label="目的">
           <el-input v-model="filters.dst" clearable placeholder="目的 IP" style="width: 160px" />
@@ -224,7 +222,7 @@ onMounted(async () => {
           <el-input v-model="filters.mode" clearable placeholder="模式" style="width: 120px" />
         </el-form-item>
         <el-form-item label="策略 ID">
-          <el-input v-model="filters.policy_id" clearable placeholder="policy_id" style="width: 100px" />
+          <el-input v-model="filters.policy_id" clearable placeholder="如 1001" style="width: 100px" />
         </el-form-item>
       </QueryForm>
 

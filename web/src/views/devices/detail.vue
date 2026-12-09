@@ -58,7 +58,7 @@ const trendOption = computed(() => {
       ...chartTooltip.value
     },
     legend: {
-      data: ["上行", "下行", "连接数"],
+      data: ["下行", "上行", "连接数"],
       top: 0,
       left: 0,
       icon: "circle",
@@ -95,7 +95,7 @@ const trendOption = computed(() => {
     dataZoom: [{ type: "inside", start: 0, end: 100 }],
     series: [
       {
-        name: "上行",
+        name: "下行",
         type: "line",
         smooth: true,
         showSymbol,
@@ -105,7 +105,7 @@ const trendOption = computed(() => {
         data: points.map(p => Number(((p.bytes_in ?? 0) / 1024).toFixed(2)))
       },
       {
-        name: "下行",
+        name: "上行",
         type: "line",
         smooth: true,
         showSymbol,
@@ -200,7 +200,7 @@ watch(dev, () => void load());
       </div>
       <div class="head-actions">
         <TimeRange v-model="preset" @change="handleTimeChange" />
-        <el-select v-model="sender" clearable placeholder="全部 sender" style="width: 190px" @change="load">
+        <el-select v-model="sender" clearable placeholder="全部采集端" style="width: 190px" @change="load">
           <el-option v-for="item in senders" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
         <el-button :loading="loading" @click="load">刷新</el-button>
@@ -223,19 +223,19 @@ watch(dev, () => void load());
         <div class="kpi-hint">{{ formatNumber(kpi.pkts) }} 个包 / {{ formatNumber(kpi.flows) }} 条流</div>
       </el-card>
       <el-card shadow="never" class="kpi-card">
-        <div class="kpi-label">上行</div>
+        <div class="kpi-label">下行</div>
         <div class="kpi-value">{{ formatBytes(kpi.bytes_in) }}</div>
         <div class="kpi-hint">平均 {{ formatRate(kpi.avg_in_bps) }}</div>
       </el-card>
       <el-card shadow="never" class="kpi-card">
-        <div class="kpi-label">下行</div>
+        <div class="kpi-label">上行</div>
         <div class="kpi-value">{{ formatBytes(kpi.bytes_out) }}</div>
         <div class="kpi-hint">平均 {{ formatRate(kpi.avg_out_bps) }}</div>
       </el-card>
       <el-card shadow="never" class="kpi-card">
-        <div class="kpi-label">峰值速率</div>
+        <div class="kpi-label">峰值下行</div>
         <div class="kpi-value">{{ formatRate(kpi.peak_in_bps) }}</div>
-        <div class="kpi-hint">下行 {{ formatRate(kpi.peak_out_bps) }}</div>
+        <div class="kpi-hint">上行 {{ formatRate(kpi.peak_out_bps) }}</div>
       </el-card>
       <el-card shadow="never" class="kpi-card">
         <div class="kpi-label">峰值连接</div>
@@ -274,10 +274,10 @@ watch(dev, () => void load());
         <template #header><span class="panel-title">对端 Top 10</span></template>
         <vxe-table :data="peers" border show-overflow size="small" height="260" empty-text="暂无对端数据">
           <vxe-column field="label" title="对端 IP" min-width="160" />
-          <vxe-column title="上行" width="100" align="right">
+          <vxe-column title="下行" width="100" align="right">
             <template #default="{ row }">{{ formatBytes(row.bytes_in) }}</template>
           </vxe-column>
-          <vxe-column title="下行" width="100" align="right">
+          <vxe-column title="上行" width="100" align="right">
             <template #default="{ row }">{{ formatBytes(row.bytes_out) }}</template>
           </vxe-column>
           <vxe-column title="峰值" width="100" align="right">
@@ -317,7 +317,7 @@ watch(dev, () => void load());
 
 <style scoped>
 .detail-page {
-  padding: 8px 16px 16px;
+  padding: 16px;
 }
 
 .page-head {

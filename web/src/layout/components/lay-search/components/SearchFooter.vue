@@ -13,7 +13,7 @@ const { device } = useNav();
 </script>
 
 <template>
-  <div class="search-footer text-[#333] dark:text-white">
+  <div class="search-footer">
     <span class="search-footer-item">
       <EnterOutlined class="icon" />
       确认
@@ -36,6 +36,7 @@ const { device } = useNav();
 <style lang="scss" scoped>
 .search-footer {
   display: flex;
+  color: var(--rp-text);
 
   .search-footer-item {
     display: flex;
@@ -48,9 +49,9 @@ const { device } = useNav();
     margin-right: 3px;
     font-size: 20px;
     box-shadow:
-      inset 0 -2px #cdcde6,
-      inset 0 0 1px 1px #fff,
-      0 1px 2px 1px #1e235a66;
+      inset 0 -2px var(--rp-line),
+      inset 0 0 1px 1px var(--rp-surface),
+      0 1px 2px 1px var(--rp-shadow);
   }
 
   .search-footer-total {

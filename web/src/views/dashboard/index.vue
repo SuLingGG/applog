@@ -103,7 +103,7 @@ const kpiCards = computed(() => [
     tone: "pine"
   },
   {
-    label: "上行流量",
+    label: "下行流量",
     value: formatBytes(kpi.value.bytes_in),
     sub: `平均 ${formatRate(kpi.value.avg_in_bps)}`,
     values: sparkSeries.value.inbound,
@@ -111,7 +111,7 @@ const kpiCards = computed(() => [
     tone: "rose"
   },
   {
-    label: "下行流量",
+    label: "上行流量",
     value: formatBytes(kpi.value.bytes_out),
     sub: `平均 ${formatRate(kpi.value.avg_out_bps)}`,
     values: sparkSeries.value.outbound,
@@ -129,7 +129,7 @@ const kpiCards = computed(() => [
   {
     label: "峰值速率",
     value: formatRate(peakRate.value),
-    sub: `上行 ${formatRate(kpi.value.peak_in_bps)} / 下行 ${formatRate(kpi.value.peak_out_bps)}`,
+    sub: `下行 ${formatRate(kpi.value.peak_in_bps)} / 上行 ${formatRate(kpi.value.peak_out_bps)}`,
     values: sparkSeries.value.rate,
     color: chartPalette.value[6],
     tone: "gold"
@@ -256,7 +256,7 @@ const trendOption = computed<EChartsCoreOption>(() => {
       }
     },
     legend: {
-      data: ["上行", "下行", "连接数"],
+      data: ["下行", "上行", "连接数"],
       top: 0,
       left: 0,
       icon: "circle",
@@ -305,7 +305,7 @@ const trendOption = computed<EChartsCoreOption>(() => {
     dataZoom: [{ type: "inside", start: 0, end: 100 }],
     series: [
       {
-        name: "上行",
+        name: "下行",
         type: "line",
         smooth: true,
         showSymbol: rows.length <= 2,
@@ -315,7 +315,7 @@ const trendOption = computed<EChartsCoreOption>(() => {
         data: rows.map(item => Number(item.bytes_in ?? 0))
       },
       {
-        name: "下行",
+        name: "上行",
         type: "line",
         smooth: true,
         showSymbol: rows.length <= 2,
@@ -621,7 +621,7 @@ function rankPercent(row: TopRow, max: number): string {
           <div class="panel-head">
             <div class="panel-head__copy">
               <span class="panel-title">流量与连接趋势</span>
-              <span class="panel-hint">双轴 · 上行 / 下行 / 连接数</span>
+              <span class="panel-hint">双轴 · 下行 / 上行 / 连接数</span>
             </div>
             <el-segmented
               v-model="trendMode"

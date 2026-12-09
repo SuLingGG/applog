@@ -58,7 +58,6 @@ const insights = computed<InsightItem[]>(() => {
       value: total ? `${(Math.floor(dryrunPct * 10) / 10).toFixed(1)}%` : "0.0%",
       hint: deny ? `${formatNumber(deny)} 条 deny · ${formatNumber(d?.enforce)} 条 enforce` : "无阻断",
       color: "var(--rp-gold)",
-      progress: dryrunPct
     }
   ];
 });
@@ -109,7 +108,7 @@ onMounted(async () => {
   <div class="traffic-intel-page">
     <QueryForm :loading="loading" @search="handleSearch" @reset="reset">
       <el-form-item label="设备">
-        <el-select v-model="filters.sender" clearable placeholder="全部 sender" style="width: 210px">
+        <el-select v-model="filters.sender" clearable placeholder="全部采集端" style="width: 210px">
           <el-option v-for="item in senders" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>

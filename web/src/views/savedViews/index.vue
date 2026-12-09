@@ -75,7 +75,7 @@ onMounted(load);
 </template>
 
 <style scoped>
-.views-page { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - 56px); overflow: hidden; padding-bottom: 16px; }
+.views-page { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - var(--app-header-height, 52px)); overflow: hidden; padding: 16px; }
 .filter-bar { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--rp-surface); border-radius: var(--rp-radius-card); }
 .hint { color: var(--app-text-secondary); font-size: 13px; }
 .table-card { flex: 1; min-height: 0; }

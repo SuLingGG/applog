@@ -32,14 +32,12 @@ const insights = computed<InsightItem[]>(() => {
       value: `${d.top1_share.toFixed(1)}%`,
       hint: `Top5 ${d.top5_share.toFixed(1)}% · Top10 ${d.top10_share.toFixed(1)}%`,
       color: "var(--rp-c3)",
-      progress: d.top1_share
     },
     {
       label: "下行占比",
       value: `${d.in_pct.toFixed(1)}%`,
       hint: `上行 ${(100 - d.in_pct).toFixed(1)}%`,
       color: "var(--rp-foam)",
-      progress: d.in_pct
     }
   ];
 });

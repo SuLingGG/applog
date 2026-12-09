@@ -104,9 +104,9 @@ onMounted(load);
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - 56px);
+  height: calc(100vh - var(--app-header-height, 52px));
   overflow: hidden;
-  padding-bottom: 16px;
+  padding: 16px;
 }
 .filter-bar {
   display: flex;

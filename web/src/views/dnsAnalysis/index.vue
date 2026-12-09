@@ -85,14 +85,12 @@ const healthInsights = computed<InsightItem[]>(() => {
       value: `${success.toFixed(1)}%`,
       hint: `${formatNumber(h.noerror)} NOERROR · ${formatNumber(h.total - h.noerror)} 异常`,
       color: success >= 99 ? "var(--rp-foam)" : "var(--rp-gold)",
-      progress: success
     },
     {
       label: "NXDOMAIN",
       value: formatNumber(h.nxdomain),
       hint: `占查询 ${nxRate.toFixed(1)}% · SERVFAIL ${formatNumber(h.servfail)}`,
       color: "var(--rp-c3)",
-      progress: nxRate
     },
     {
       label: "上游 DNS",
@@ -114,7 +112,6 @@ const repeatInsights = computed<InsightItem[]>(() => {
       value: `${rate.toFixed(1)}%`,
       hint: `${formatNumber(r.repeat_queries)} / ${formatNumber(r.queries)} 次查询`,
       color: rate >= 10 ? "var(--rp-gold)" : "var(--rp-c2)",
-      progress: rate
     },
     {
       label: "重复查询",
@@ -184,7 +181,7 @@ onMounted(async () => {
   <div class="analysis-page">
     <QueryForm :loading="loading" @search="handleSearch" @reset="reset">
       <el-form-item label="设备">
-        <el-select v-model="filters.sender" clearable placeholder="全部 sender" style="width: 210px">
+        <el-select v-model="filters.sender" clearable placeholder="全部采集端" style="width: 210px">
           <el-option v-for="item in senders" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>
@@ -355,7 +352,7 @@ onMounted(async () => {
   height: auto;
   align-items: flex-start;
   border-radius: var(--rp-radius-card);
-  padding: 10px 14px;
+  padding: 14px 16px;
 }
 
 .caveat :deep(.el-alert__content) {
@@ -405,7 +402,7 @@ onMounted(async () => {
 }
 
 .panel :deep(.el-card__header) {
-  padding: 10px 14px;
+  padding: 14px 16px;
   font-size: 13px;
   font-weight: 600;
 }

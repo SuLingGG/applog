@@ -38,8 +38,8 @@ const senders = computed(() =>
 const pageInsights = computed<InsightItem[]>(() => {
   const list = rows.value;
   const pageTotal = list.reduce((sum, row) => sum + Number(row.bytes_total ?? 0), 0);
-  const inbound = list.reduce((sum, row) => sum + Number(row.bytes_in ?? 0), 0);
-  const outbound = list.reduce((sum, row) => sum + Number(row.bytes_out ?? 0), 0);
+  const downBytes = list.reduce((sum, row) => sum + Number(row.bytes_in ?? 0), 0);
+  const upBytes = list.reduce((sum, row) => sum + Number(row.bytes_out ?? 0), 0);
   const first = list[0];
   return [
     {
@@ -47,7 +47,6 @@ const pageInsights = computed<InsightItem[]>(() => {
       value: formatNumber(list.length),
       hint: `全部 ${formatNumber(total.value)} 台`,
       color: "var(--rp-c1)",
-      progress: total.value ? (list.length / total.value) * 100 : undefined
     },
     {
       label: "当前页流量",
@@ -60,17 +59,12 @@ const pageInsights = computed<InsightItem[]>(() => {
       value: first ? formatBytes(first.bytes_total) : "暂无",
       hint: first ? first.label || first.key : "暂无数据",
       color: "var(--rp-c4)",
-      progress: pageTotal ? (Number(first?.bytes_total ?? 0) / pageTotal) * 100 : undefined
     },
     {
       label: "上下行构成",
-      value: inbound >= outbound ? "上行更多" : "下行更多",
-      hint: `上行 ${formatBytes(inbound)} · 下行 ${formatBytes(outbound)}`,
+      value: downBytes >= upBytes ? "下行更多" : "上行更多",
+      hint: `下行 ${formatBytes(downBytes)} · 上行 ${formatBytes(upBytes)}`,
       color: "var(--rp-c3)",
-      segments: [
-        { label: "上行", value: inbound, color: "var(--rp-c4)" },
-        { label: "下行", value: outbound, color: "var(--rp-c2)" }
-      ]
     }
   ];
 });
@@ -157,7 +151,7 @@ onMounted(async () => {
   <div class="devices-page">
 <QueryForm :loading="loading" @search="handleSearch" @reset="handleReset">
         <el-form-item label="设备">
-          <el-select v-model="filters.sender" clearable placeholder="全部 sender" style="width: 210px">
+          <el-select v-model="filters.sender" clearable placeholder="全部采集端" style="width: 210px">
             <el-option v-for="item in senders" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
@@ -187,25 +181,25 @@ onMounted(async () => {
           <vxe-column field="bytes_total" title="总流量" align="right" width="130" sortable>
             <template #default="{ row }">{{ formatBytes(row.bytes_total) }}</template>
           </vxe-column>
-          <vxe-column field="bytes_in" title="上行" align="right" width="130" sortable>
+          <vxe-column field="bytes_in" title="下行" align="right" width="130" sortable>
             <template #default="{ row }">{{ formatBytes(row.bytes_in) }}</template>
           </vxe-column>
-          <vxe-column field="bytes_out" title="下行" align="right" width="130" sortable>
+          <vxe-column field="bytes_out" title="上行" align="right" width="130" sortable>
             <template #default="{ row }">{{ formatBytes(row.bytes_out) }}</template>
           </vxe-column>
           <vxe-column field="pkts" title="包数" align="right" width="100" sortable>
             <template #default="{ row }">{{ formatNumber(row.pkts) }}</template>
           </vxe-column>
-          <vxe-column field="rate_in_max" title="峰值上行" align="right" width="120" sortable>
+          <vxe-column field="rate_in_max" title="峰值下行" align="right" width="120" sortable>
             <template #default="{ row }">{{ formatRate(row.rate_in_max) }}</template>
           </vxe-column>
-          <vxe-column field="rate_out_max" title="峰值下行" align="right" width="120" sortable>
+          <vxe-column field="rate_out_max" title="峰值上行" align="right" width="120" sortable>
             <template #default="{ row }">{{ formatRate(row.rate_out_max) }}</template>
           </vxe-column>
-          <vxe-column field="avg_in_bps" title="平均上行" align="right" width="120">
+          <vxe-column field="avg_in_bps" title="平均下行" align="right" width="120">
             <template #default="{ row }">{{ formatRate(row.avg_in_bps) }}</template>
           </vxe-column>
-          <vxe-column field="avg_out_bps" title="平均下行" align="right" width="120">
+          <vxe-column field="avg_out_bps" title="平均上行" align="right" width="120">
             <template #default="{ row }">{{ formatRate(row.avg_out_bps) }}</template>
           </vxe-column>
           <vxe-column field="conns_max" title="连接数" align="right" width="100" sortable>
@@ -223,7 +217,7 @@ onMounted(async () => {
         :page="page"
         :page-size="pageSize"
         :total="total"
-        :page-sizes="[20, 50, 100]"
+        :page-sizes="[20, 50, 100, 200]"
         @prev="handlePageChange({ currentPage: page - 1, pageSize })"
         @next="handlePageChange({ currentPage: page + 1, pageSize })"
         @page-change="p => handlePageChange({ currentPage: p, pageSize })"

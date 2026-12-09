@@ -120,28 +120,24 @@ const pageInsights = computed<InsightItem[]>(() => {
       value: formatNumber(list.length),
       hint: `${formatNumber(uniqueDomains)} 个唯一域名`,
       color: "var(--rp-c1)",
-      progress: list.length ? (uniqueDomains / list.length) * 100 : undefined
     },
     {
       label: "解析类型",
       value: qtypeCounts[0] ? `${qtypeCounts[0].label} 为主` : "暂无数据",
       hint: qtypeCounts.map(item => `${item.label} ${item.value}`).join(" · "),
       color: "var(--rp-c2)",
-      segments: qtypeCounts
     },
     {
       label: "解析成功率",
       value: `${list.length ? ((noerror / list.length) * 100).toFixed(1) : "0.0"}%`,
       hint: failures ? `${formatNumber(failures)} 条异常响应` : "全部 NOERROR",
       color: failures ? "var(--rp-gold)" : "var(--rp-foam)",
-      progress: list.length ? (noerror / list.length) * 100 : undefined
     },
     {
       label: "Top 应用",
       value: topApp ? (topApp[0] === "-" ? "未知应用" : topApp[0]) : "暂无数据",
       hint: topApp ? `${formatNumber(topApp[1])} 次查询 · 占 ${((topApp[1] / Math.max(1, list.length)) * 100).toFixed(0)}%` : "当前页",
       color: "var(--rp-c3)",
-      progress: topApp ? (topApp[1] / Math.max(1, list.length)) * 100 : undefined
     }
   ];
 });
@@ -225,12 +221,12 @@ onMounted(async () => {
   <div class="dns-page">
 <QueryForm :loading="listLoading" @search="handleSearch" @reset="handleReset">
         <el-form-item label="设备">
-          <el-select v-model="filters.sender" clearable placeholder="全部 sender" style="width: 210px">
+          <el-select v-model="filters.sender" clearable placeholder="全部采集端" style="width: 210px">
             <el-option v-for="item in senders" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="内网 IP">
-          <el-input v-model="filters.dev" clearable placeholder="dev" style="width: 150px" />
+          <el-input v-model="filters.dev" clearable placeholder="如 192.168.1.10" style="width: 150px" />
         </el-form-item>
         <el-form-item label="域名">
           <el-input v-model="filters.qname" clearable placeholder="包含匹配" style="width: 220px" />
@@ -246,7 +242,7 @@ onMounted(async () => {
           </el-select>
         </el-form-item>
         <el-form-item label="App ID">
-          <el-input v-model="filters.app_id" clearable placeholder="app_id" style="width: 110px" />
+          <el-input v-model="filters.app_id" clearable placeholder="如 342" style="width: 110px" />
         </el-form-item>
         <el-form-item>
           <el-button :loading="exporting" @click="exportRows">导出 CSV</el-button>

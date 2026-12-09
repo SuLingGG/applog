@@ -159,7 +159,7 @@ onMounted(async () => {
         />
       </el-form-item>
       <el-form-item label="设备">
-        <el-select v-model="filters.sender" clearable placeholder="全部 sender" style="width: 210px">
+        <el-select v-model="filters.sender" clearable placeholder="全部采集端" style="width: 210px">
           <el-option v-for="item in senders" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>
@@ -218,9 +218,9 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - 56px);
+  height: calc(100vh - var(--app-header-height, 52px));
   overflow: hidden;
-  padding-bottom: 16px;
+  padding: 16px;
 }
 .kpi-row {
   display: grid;

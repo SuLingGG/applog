@@ -110,21 +110,18 @@ const pageInsights = computed<InsightItem[]>(() => {
       value: formatDuration(avgDuration),
       hint: durations.length ? `最长 ${formatDuration(durations[0])}` : "暂无有效时长",
       color: "var(--rp-c4)",
-      progress: durations.length && durations[0] ? (avgDuration / durations[0]) * 100 : undefined
     },
     {
       label: "协议构成",
       value: protocols[0] ? `${protocols[0].label} 为主` : "暂无协议",
       hint: protocols.map(item => `${item.label} ${item.value}`).join(" · "),
       color: "var(--rp-c2)",
-      segments: protocols
     },
     {
       label: "Top 应用",
       value: topApp ? topApp[0] : "暂无数据",
       hint: topApp ? `${formatBytes(topApp[1])} · 占当前页 ${bytes ? ((topApp[1] / bytes) * 100).toFixed(0) : 0}%` : "当前页",
       color: "var(--rp-c3)",
-      progress: topApp && bytes ? (topApp[1] / bytes) * 100 : undefined
     }
   ];
 });
@@ -305,7 +302,7 @@ onMounted(async () => {
           class="field-md"
           clearable
           filterable
-          placeholder="全部 sender"
+          placeholder="全部采集端"
         >
           <el-option
             v-for="item in senders"
@@ -316,14 +313,14 @@ onMounted(async () => {
         </el-select>
       </el-form-item>
       <el-form-item label="内网 IP">
-        <el-input v-model="filters.dev" class="field-md" clearable placeholder="dev" />
+        <el-input v-model="filters.dev" class="field-md" clearable placeholder="如 192.168.1.10" />
       </el-form-item>
       <el-form-item label="对端 IP">
         <el-input
           v-model="filters.peer"
           class="field-md"
           clearable
-          placeholder="peer"
+          placeholder="如 1.1.1.1"
         />
       </el-form-item>
       <el-form-item label="域名">
@@ -331,7 +328,7 @@ onMounted(async () => {
           v-model="filters.domain"
           class="field-md"
           clearable
-          placeholder="domain"
+          placeholder="包含匹配"
         />
       </el-form-item>
       <el-form-item label="接口">
@@ -339,7 +336,7 @@ onMounted(async () => {
           v-model="filters.ifname"
           class="field-sm"
           clearable
-          placeholder="ifname"
+          placeholder="如 eth0"
         />
       </el-form-item>
       <el-form-item label="App ID">
@@ -347,7 +344,7 @@ onMounted(async () => {
           v-model="filters.app_id"
           class="field-sm"
           clearable
-          placeholder="app_id"
+          placeholder="如 342"
         />
       </el-form-item>
       <el-form-item label="协议">
@@ -355,7 +352,7 @@ onMounted(async () => {
           v-model="filters.proto"
           class="field-sm"
           clearable
-          placeholder="proto"
+          placeholder="全部协议"
         >
           <el-option label="TCP" value="6" />
           <el-option label="UDP" value="17" />
@@ -367,7 +364,7 @@ onMounted(async () => {
           v-model="filters.sport"
           class="field-sm"
           clearable
-          placeholder="sport"
+          placeholder="如 50000"
         />
       </el-form-item>
       <el-form-item label="目的端口">
@@ -375,7 +372,7 @@ onMounted(async () => {
           v-model="filters.dport"
           class="field-sm"
           clearable
-          placeholder="dport"
+          placeholder="如 443"
         />
       </el-form-item>
       <el-form-item label="最小字节">
@@ -383,7 +380,7 @@ onMounted(async () => {
           v-model="filters.min_bytes"
           class="field-md"
           clearable
-          placeholder="min_bytes"
+          placeholder="0"
         />
       </el-form-item>
       <el-form-item>
@@ -417,7 +414,6 @@ onMounted(async () => {
             <span v-if="row.app_id" class="muted">（{{ row.app_id }}）</span>
           </template>
         </vxe-column>
-        <vxe-column field="domain" title="域名" min-width="170"  sortable />
         <vxe-column field="proto" title="协议/端口" width="150" sortable>
           <template #default="{ row }">
             {{ protocolLabel(row.proto) }} · {{ row.sport ?? "-" }}→{{ row.dport ?? "-" }}

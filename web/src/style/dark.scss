@@ -153,20 +153,6 @@ html.dark {
     }
   }
 
-  /* ReSegmented 组件 */
-  .pure-segmented {
-    color: rgb(255 255 255 / 65%);
-    background-color: #000;
-
-    .pure-segmented-item-selected {
-      background-color: #1f1f1f;
-    }
-
-    .pure-segmented-item-disabled {
-      color: rgb(255 255 255 / 25%);
-    }
-  }
-
   /* 仿 el-scrollbar 滚动条样式 支持大多数浏览器，如Chrome、Edge、Firefox、Safari等 */
   .pure-scrollbar {
     scrollbar-color: rgb(63 64 66) transparent;

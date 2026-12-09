@@ -50,7 +50,6 @@ const pageInsights = computed<InsightItem[]>(() => {
       value: formatNumber(warnCount.value),
       hint: warnCount.value ? "建议优先处理" : "暂无高危项",
       color: "var(--rp-gold)",
-      progress: items.value.length ? (warnCount.value / items.value.length) * 100 : undefined
     },
     {
       label: "类型分布",
@@ -125,7 +124,7 @@ onMounted(async () => {
   <div class="anomaly-page">
     <QueryForm :loading="loading" @search="handleSearch" @reset="reset">
       <el-form-item label="设备">
-        <el-select v-model="filters.sender" clearable placeholder="全部 sender" style="width: 210px">
+        <el-select v-model="filters.sender" clearable placeholder="全部采集端" style="width: 210px">
           <el-option v-for="item in senders" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </el-form-item>

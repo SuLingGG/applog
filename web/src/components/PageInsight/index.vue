@@ -1,19 +1,11 @@
 <script setup lang="ts">
 defineOptions({ name: "PageInsight" });
 
-export interface InsightSegment {
-  label: string;
-  value: number;
-  color: string;
-}
-
 export interface InsightItem {
   label: string;
   value: string;
   hint?: string;
   color?: string;
-  progress?: number;
-  segments?: InsightSegment[];
 }
 
 withDefaults(
@@ -22,10 +14,6 @@ withDefaults(
   }>(),
   { items: () => [] }
 );
-
-function pct(value: number, total: number): string {
-  return `${total ? ((value / total) * 100).toFixed(0) : 0}%`;
-}
 </script>
 
 <template>
@@ -41,32 +29,6 @@ function pct(value: number, total: number): string {
       </div>
       <div class="insight-value">{{ item.value }}</div>
       <div v-if="item.hint" class="insight-hint">{{ item.hint }}</div>
-
-      <div class="insight-visual">
-        <div v-if="item.segments?.length || item.progress !== undefined" class="insight-meter">
-        <template v-if="item.segments?.length">
-          <span
-            v-for="segment in item.segments"
-            :key="segment.label"
-            :style="{
-              width: pct(
-                segment.value,
-                item.segments.reduce((sum, s) => sum + s.value, 0)
-              ),
-              background: segment.color
-            }"
-            :title="`${segment.label} ${pct(segment.value, item.segments.reduce((sum, s) => sum + s.value, 0))}`"
-          />
-        </template>
-        <span
-          v-else-if="item.progress !== undefined"
-          :style="{
-            width: `${Math.max(0, Math.min(100, item.progress))}%`,
-            background: item.color || 'var(--rp-c1)'
-          }"
-        />
-        </div>
-      </div>
     </div>
   </div>
 </template>
@@ -128,28 +90,6 @@ function pct(value: number, total: number): string {
   white-space: nowrap;
 }
 
-.insight-visual {
-  height: 4px;
-  margin-top: auto;
-  overflow: hidden;
-  background: var(--rp-hl-low);
-  border-radius: 999px;
-}
-
-.insight-meter {
-  display: flex;
-  gap: 2px;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-}
-
-.insight-meter span {
-  display: block;
-  min-width: 3px;
-  height: 4px;
-  border-radius: 999px;
-}
 
 @media (width <= 1100px) {
   .insight-grid {
