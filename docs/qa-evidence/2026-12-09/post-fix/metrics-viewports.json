@@ -1,0 +1,710 @@
+{
+  "1280": {
+    "/dashboard": {
+      "title": "总览 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": null,
+      "tableWrapper": null,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/top": {
+      "title": "Top 排名 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1680,
+      "tableWrapper": 986,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/sessions": {
+      "title": "会话查询 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1360,
+      "tableWrapper": 986,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/session-structure": {
+      "title": "会话结构 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 497,
+      "tableWrapper": 497,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/peer-structure": {
+      "title": "对端流量结构 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1022,
+      "tableWrapper": 1022,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/domain-intel": {
+      "title": "域名情报 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1000,
+      "tableWrapper": 986,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/dns": {
+      "title": "DNS 查询 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1710,
+      "tableWrapper": 986,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/dns-analysis": {
+      "title": "DNS 解析分析 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 511,
+      "tableWrapper": 511,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/experience": {
+      "title": "网络体验 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 750,
+      "tableWrapper": 461,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/traffic-intel": {
+      "title": "策略分析 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 526,
+      "tableWrapper": 475,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/traffic": {
+      "title": "策略事件 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1149,
+      "tableWrapper": 986,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/behavior": {
+      "title": "设备行为 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 940,
+      "tableWrapper": 1000,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/devices": {
+      "title": "内网设备 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1340,
+      "tableWrapper": 986,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/device-concurrency": {
+      "title": "设备并发基线 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1180,
+      "tableWrapper": 1022,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/assets": {
+      "title": "设备资产 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1350,
+      "tableWrapper": 986,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/devices/192.168.123.157": {
+      "title": "设备详情 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "8px 16px 16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 460,
+      "tableWrapper": 460,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/export-jobs": {
+      "title": "导出任务 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1170,
+      "tableWrapper": 1000,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/anomalies": {
+      "title": "异常中心 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1000,
+      "tableWrapper": 1000,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/saved-views": {
+      "title": "保存视图 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1000,
+      "tableWrapper": 1000,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/reports": {
+      "title": "定时报表 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1000,
+      "tableWrapper": 1000,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/quality": {
+      "title": "数据质量 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 986,
+      "tableWrapper": 986,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/admin": {
+      "title": "系统管理 | applog",
+      "sw": 1280,
+      "iw": 1280,
+      "app": {
+        "x": 210,
+        "w": 1070
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1264,
+      "tableW": 1000,
+      "tableWrapper": 1000,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    }
+  },
+  "1920": {
+    "/dashboard": {
+      "title": "总览 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1903.984375,
+      "tableW": null,
+      "tableWrapper": null,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/top": {
+      "title": "Top 排名 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1680,
+      "tableWrapper": 1626,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/sessions": {
+      "title": "会话查询 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1626,
+      "tableWrapper": 1626,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/session-structure": {
+      "title": "会话结构 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 817,
+      "tableWrapper": 817,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/peer-structure": {
+      "title": "对端流量结构 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1662,
+      "tableWrapper": 1662,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/domain-intel": {
+      "title": "域名情报 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1626,
+      "tableWrapper": 1626,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/dns": {
+      "title": "DNS 查询 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1710,
+      "tableWrapper": 1626,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/dns-analysis": {
+      "title": "DNS 解析分析 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 831,
+      "tableWrapper": 831,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/experience": {
+      "title": "网络体验 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 781,
+      "tableWrapper": 781,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/traffic-intel": {
+      "title": "策略分析 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 795,
+      "tableWrapper": 795,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/traffic": {
+      "title": "策略事件 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1149,
+      "tableWrapper": 1626,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/behavior": {
+      "title": "设备行为 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 940,
+      "tableWrapper": 1640,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/devices": {
+      "title": "内网设备 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1626,
+      "tableWrapper": 1626,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/device-concurrency": {
+      "title": "设备并发基线 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1662,
+      "tableWrapper": 1662,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/assets": {
+      "title": "设备资产 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1350,
+      "tableWrapper": 1626,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/devices/192.168.123.157": {
+      "title": "设备详情 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "8px 16px 16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 780,
+      "tableWrapper": 780,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/export-jobs": {
+      "title": "导出任务 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1640,
+      "tableWrapper": 1640,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/anomalies": {
+      "title": "异常中心 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1640,
+      "tableWrapper": 1640,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/saved-views": {
+      "title": "保存视图 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1640,
+      "tableWrapper": 1640,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/reports": {
+      "title": "定时报表 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1640,
+      "tableWrapper": 1640,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/quality": {
+      "title": "数据质量 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1626,
+      "tableWrapper": 1626,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    },
+    "/admin": {
+      "title": "系统管理 | applog",
+      "sw": 1920,
+      "iw": 1920,
+      "app": {
+        "x": 210,
+        "w": 1710
+      },
+      "rootPad": "16px",
+      "cardLeft": 226,
+      "cardRight": 1904,
+      "tableW": 1640,
+      "tableWrapper": 1640,
+      "bodyText": "applog v0.1.0 活动与总览 总览 网络体验 流量观测 Top 排名 ",
+      "errors": []
+    }
+  }
+}
