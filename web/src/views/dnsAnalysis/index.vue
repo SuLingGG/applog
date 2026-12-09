@@ -62,8 +62,9 @@ function shortName(name?: string): string {
   return name.length > 26 ? `${name.slice(0, 26)}…` : name;
 }
 
-function region(row: { country?: string; province?: string; city?: string; district?: string }): string {
-  return [row.country, row.province, row.city, row.district].filter(Boolean).join(" / ") || "未知";
+function region(row: { country?: string; province?: string; city?: string }): string {
+  // 区县在 DNS 样本中仅约 11% 有值，不进入聚合展示。
+  return [row.country, row.province, row.city].filter(Boolean).join(" / ") || "未知";
 }
 
 const healthInsights = computed<InsightItem[]>(() => {

@@ -326,7 +326,6 @@ export interface DNSUPstreamRow {
   country?: string;
   province?: string;
   city?: string;
-  district?: string;
   isp?: string;
 }
 

@@ -4,6 +4,23 @@
 `schema` 保持 2；未识别字段收集端必须能忽略；每个新字段同时写进
 `meta.capabilities_by_type`，收集端按能力判定“真的没有”还是“真的是 0”。
 
+## 0. 先修现有字段填充率
+
+按 [FIELD-FILL-RATES.md](FIELD-FILL-RATES.md) 的实测，先不要把下面这些“已有字段”
+直接做成新板块，它们的真实填充率不够：
+
+| 字段 | 实测 | 处理 |
+|---|---:|---|
+| ip.hostname / vendor / vlan | 0% | 先修数据源/emitter |
+| app.app_flags | 0% | 先修应用元数据 |
+| peer.country/isp/asn | applog 未存 | 先补 applog 存储 |
+| DNS.aaaa | 未输出 | 先修 emitter |
+| traffic v2 | 0 新样本 | 等升级后真实事件 |
+| flow.rtt/retrans | 11%/9% | 只能做 TCP 子集，不做全量 |
+
+判定标准：在真实 24h 窗口里，字段有效填充率**连续 ≥50%** 才进入新板块；
+优先做到 ≥80% 再当主字段。达不到就只在明细里展示。
+
 ## P0-1 DNS 可观测性
 
 现状：`dns_emit` 只在响应方向写一条，`ts=time(NULL)`；没有查询开始时间，

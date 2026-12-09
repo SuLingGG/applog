@@ -28,7 +28,6 @@ type DNSUPstreamRow struct {
 	Country  string `json:"country,omitempty"`
 	Province string `json:"province,omitempty"`
 	City     string `json:"city,omitempty"`
-	District string `json:"district,omitempty"`
 	ISP      string `json:"isp,omitempty"`
 }
 
@@ -147,7 +146,7 @@ func (s *Store) DNSHealth(ctx context.Context, f DNSAnalyticsFilter) (DNSHealth,
 			count(*) FILTER (WHERE rcode=3),
 			count(*) FILTER (WHERE COALESCE(rcode,0) NOT IN (0,2,3,5)),
 			COALESCE(max(split_part(country, E'\t', 1)),''), COALESCE(max(province),''), COALESCE(max(city),''),
-			COALESCE(max(district),''), COALESCE(max(isp),'')
+			COALESCE(max(isp),'')
 		FROM dns_events WHERE %s GROUP BY peer ORDER BY 2 DESC, 1 LIMIT $%d`, where, limitPos), qargs...)
 	if err != nil {
 		return out, fmt.Errorf("DNS 上游分布: %w", err)
@@ -155,7 +154,7 @@ func (s *Store) DNSHealth(ctx context.Context, f DNSAnalyticsFilter) (DNSHealth,
 	for rows.Next() {
 		var r DNSUPstreamRow
 		if err := rows.Scan(&r.Peer, &r.Hits, &r.NXDomain, &r.Other, &r.Country,
-			&r.Province, &r.City, &r.District, &r.ISP); err != nil {
+			&r.Province, &r.City, &r.ISP); err != nil {
 			rows.Close()
 			return out, err
 		}

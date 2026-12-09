@@ -1,6 +1,6 @@
 # appdpi 数据利用清单
 
-更新时间：2026-12-09。对应 appdpi `088faad`（traffic canonical body v2、区县地理、策略 hit/end）。
+更新时间：2026-12-09。对应 appdpi `088faad`（traffic canonical body v2、区县地理、策略 hit/end）。字段填充率见 [FIELD-FILL-RATES.md](FIELD-FILL-RATES.md)。
 
 ## 1. 本次 appdpi 变动
 
@@ -21,7 +21,7 @@
 | 应用/域名来源 | `app_source`、`domain_source`、`app_category` | 行级 | 详情 |
 | 双向流量/质量 | `bytes_*`、`pkts_*`、`duration_ms`、`rtt_us`、`mss`、`retrans_*`、`tcp_state`、`ja3_known` | 行级 | 详情；策略流量磁贴 |
 | 通道/优先级/TOS | `pipe*`、`ttl_s`、`pri`、`tos` | 行级 | 详情 |
-| 地理区县 | `district`（flow/dns/traffic） | 行级；Top 支持 `dim=district` | 会话/DNS/策略详情；Top 区县维度 |
+| 地理区县 | `district`（flow/dns/traffic） | 行级 | 仅会话/DNS/策略详情；区县填充率 1.96%/11.45%，不做聚合，Top 已移除 |
 | 策略聚合 | 按策略/设备/动作/应用/地区/阶段 | `/traffic/intel` 新增 `action_rows`、`app_rows`、`region_rows`、`phase_rows`、`total_bytes`、`allow/deny/shape/enforce` | `/traffic-intel` 2×2 分析卡 |
 | 数据面健康 | 沿用 ingestion 批次/质量页 | `/quality` | `/quality` |
 
@@ -42,7 +42,7 @@
 - 历史 traffic 行没有 canonical 字段，`bytes_*`、`rule_desc`、`phase` 为空是正常；新批次才有完整值。
 - `live_flows` 是 appdpi 面板实时明细，不在日志外发契约内；applog 会话页仍以 `flow` 事件为准。
 - `ja3_known`、`pipe` 等字段目前是行级/详情级，尚未做独立聚合图表；数据已在库内，可直接扩展。
-- district 覆盖率取决于 appdpi GeoIP 库；无值统一显示“未知”。
+- district 覆盖率取决于 appdpi GeoIP 库；flow 1.96%、DNS 11.45%，只适合详情，不做聚合；无值统一显示“未知”。
 
 ## 4. 验证
 
