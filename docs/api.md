@@ -156,26 +156,34 @@ keyset 分页：`next_cursor` 是不透明字符串，原样回传即可。
 的流有值，短/长占比以总会话为分母，p50/p95 以有时长样本为分母；flow 可能采样，
 页面必须标采样与覆盖率。
 
+会话行新增字段：`flow_id`、`close_reason`、`app_source`、`domain_source`、`sni`、`host`、`tls_version`、`vlan`。
+查询参数新增：`flow_id`、`close_reason`、`app_source`、`domain_source`、`vlan`。
+
 ## DNS / 策略事件
 
 `GET /api/v1/dns` 参数 `from to sender dev qname qtype rcode app_id limit cursor`，
 返回 `{"rows":[...],"next_cursor":"","has_more":false}`。
 
 `GET /api/v1/dns/health` 参数 `from to sender limit`：返回窗口内
-`total/unique_qnames/devices/upstreams/noerror/nxdomain/servfail/refused/other/trunc/any`，
-以及 `qtype_rows`、`rcode_rows`、`upstream_rows`（含国家/省/市/区县/ISP）、
-`failure_rows`（失败域名 Top）。`other` 目前主要是 `rcode=4` NOTIMP，不能并入
-NOERROR，也不能只算 NXDOMAIN。
+`total/queries/responses/timeouts/paired/pairing_rate/legacy_rows`、
+`unique_qnames/devices/upstreams/noerror/nxdomain/servfail/refused/other/trunc/any`、
+`noerror_rate/answer_rate/empty_answer/slow_count/p50_ms/p95_ms`，
+以及 `qtype_rows`、`rcode_rows`、`status_rows`、`upstream_rows`（含国家/省/市/区县/ISP）、
+`failure_rows`（失败域名 Top）。查询数只统计 `direction=query`，应答/失败率只统计
+`direction=response`；`direction=NULL` 只计入 `legacy_rows`，不混入新口径。
+timeout 的 `elapsed_ms=3000` 是合成值，不进入 P50/P95；`other` 不含 timeout/NOTIMP 合并。
 
 `GET /api/v1/dns/repeat` 参数 `from to sender limit`：以同 `dev+qname+qtype`
-在 60 秒内再次查询为“重复解析”，返回 `queries/repeat_queries/pairs/repeated_pairs/
-repeat_rate/window_seconds` 与 Top 明细。DNS 日志没有查询开始时间、TTL 或
-`cache_hit`，该指标只能表示“缓存未命中/重试候选”，不能称为缓存命中率。
+在 60 秒内再次 query 为“重复解析”；旧数据在无新 query 时按旧 response 兼容。
+返回 `queries/repeat_queries/pairs/repeated_pairs/repeat_rate/window_seconds` 与 Top 明细。
+DNS 日志没有 `cache_hit`，该指标只能表示“缓存未命中/重试候选”，不能称为缓存命中率。
 
 `GET /api/v1/peers/structure` 参数 `from to sender limit`：
 从 agg 表按对端聚合，返回 `peers/total_bytes/total_flows/in_pct/top1_share/
 top5_share/top10_share` 与 `rows`（peer/bytes_in/bytes_out/bytes_total/flows/devices/
-share/in_pct）。`bytes_in` 是下行（s2c）、`bytes_out` 是上行（c2s），`in_pct` 为下行占比；只用已有 peer flows/bytes，对端地理/ASN 尚未入库。
+share/in_pct/country/province/city/isp/geo_iso/geo_source）。`bytes_in` 是下行（s2c）、
+`bytes_out` 是上行（c2s），`in_pct` 为下行占比；地理来自 `peer_geo` 最新态，ASN 数据源
+不提供，不做。
 
 `GET /api/v1/traffic` 参数 `from to sender dev dst flow_id type action phase mode policy_id limit cursor`。
 行对象在旧字段（`type/desc/appname/appcname`）之外，透出 appdpi schema=2 的
@@ -205,6 +213,8 @@ last_seen）。`conns=0` 是离线/空闲，不计入 p50/p95 分母；`p50/p95`
 "duplicates":0,"rejected":0,"expired":0,"last_batch_at":null,
 "devices":[{"sender":"...","last_seen":"...","lag_seconds":0,"rulepack":"...","sampling":{}}],
 "recent_errors":[{"id":1,"received_at":"...","sender":"...","type":"flow","seq":1,"reason":"..."}]}`
+
+质量响应新增 `field_coverage`：按 sender/type/field 返回 `rows/filled/fill_rate/declared`；`declared` 来自 capabilities。NULL 是旧数据/未采集，不是 0。
 
 ## ingest
 
@@ -256,7 +266,10 @@ last_seen）。`conns=0` 是离线/空闲，不计入 p50/p95 分母；`p50/p95`
 `mss_avg`、`retrans_rate`、`rtt_flows/rtt_missing`。
 RTT 只统计 `rtt_us>0` 的流，缺失单独计数；重传率 = 重传数 / 包数。
 
-### GET /api/v1/dns/intel
+### GET /api/v1/dns
+DNS 行在 v2 增加 `direction`、`dns_id`、`query_ts`、`elapsed_ms`、`status`、`answers_count`、`min_ttl`、`aaaa`、`cname`、`query_size`、`response_size`、`tc`。
+查询参数增加 `direction=query|response`、`status`。query/response 是两条记录，列表不会自动合并。
+/intel
 
 参数：`from` `to` `sender` `limit`（默认 50）。
 与上一等长窗口对比，返回 `qname,hits,prev_hits,delta,change,devices,nxdomain,ok,answers,linked`。
@@ -275,6 +288,14 @@ RTT 只统计 `rtt_us>0` 的流，缺失单独计数；重传率 = 重传数 / �
 返回策略命中汇总：`total/total_bytes/devices/policies/dryrun/enforce/allow/deny/shape/hit/end`；
 `policy_rows` 增加 `action/rule_desc`，`device_rows` 增加 `bytes`；新增 `action_rows`（动作/类型）、
 `app_rows`（应用/分类/字节）、`region_rows`（国/省/市/区县）、`phase_rows`（hit/end）。
+
+### GET /api/v1/identification/coverage
+
+按 flow 事件统计应用/域名识别覆盖率、`app_source`/`domain_source` 来源构成、未知流量 Top 和设备覆盖。参数 `from/to/sender/limit`。`legacy` 表示窗口内存在没有 source 字段的旧数据，不能当作 `none`。
+
+### GET /api/v1/traffic/join
+
+统计 v2 traffic 的 `flow_id` 与 flow 的匹配覆盖：`total/with_flow_id/matched/unmatched/coverage/rows`。flow 采样/最小字节过滤会造成天然缺口，不能把覆盖率当 100% 要求。
 
 ### GET /api/v1/anomalies
 

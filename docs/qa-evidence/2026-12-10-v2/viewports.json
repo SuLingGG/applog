@@ -1,0 +1,512 @@
+{
+  "1280": {
+    "dashboard": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "top": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "sessions": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "session-structure": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "peer-structure": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "domain-intel": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "dns": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "dns-analysis": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "identification": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "experience": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "traffic-intel": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "traffic": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "behavior": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "devices": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "device-concurrency": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "assets": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "device-detail": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "export-jobs": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "anomalies": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "saved-views": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "reports": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "quality": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    },
+    "admin": {
+      "light": {
+        "sw": 1280,
+        "iw": 1280,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1280,
+        "iw": 1280
+      }
+    }
+  },
+  "1920": {
+    "dashboard": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "top": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "sessions": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "session-structure": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "peer-structure": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "domain-intel": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "dns": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "dns-analysis": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "identification": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "experience": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "traffic-intel": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "traffic": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "behavior": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "devices": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "device-concurrency": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "assets": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "device-detail": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "export-jobs": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "anomalies": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "saved-views": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "reports": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "quality": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    },
+    "admin": {
+      "light": {
+        "sw": 1920,
+        "iw": 1920,
+        "err": 0
+      },
+      "dark": {
+        "sw": 1920,
+        "iw": 1920
+      }
+    }
+  }
+}

@@ -1,15 +1,16 @@
-# appdpi v2 新字段落地后的 applog 板块与判定项
+# appdpi v2 新字段落地后的 applog 板块与判定项（调查 + 实施回执）
 
 > 调查对象：appdpi `c8e8022` 的日志 v2 交付（`schema=2`，additive）
 > 交接文档：`/home/suling/Workspace/panabit-appdpi/docs/handoff/applog-field-optimization-delivery.md`
 > 字段定义：`/home/suling/Workspace/panabit-appdpi/docs/design/log-records.md`
-> applog 基线：2026-12-09 前端 QA 修复后（`web` 构建通过、22 条路由）
-> 本文件是调查与方案，不修改代码。
+> applog 基线：2026-12-09 前端 QA 修复后（调查时 22 条路由；实施后 23 条）
+> **实施状态（2026-12-10）**：P0/P1/P2 可落地项已完成并验证；模型/迁移/ingest/API/UI/测试已提交。以下调查与建议保留为设计依据；`1.1`、`1.2`、`4.3` 的“实施前”描述已按实施结果更新，其他章节中“尚未消费/建议”字样属于历史背景。
 
 ## 0. 一句话结论
 
 新交付真正解锁了四类能力：**DNS query/response 查询质量**、**flow 生命周期与策略 join**、**应用/域名识别来源**、**速率有效性/对端地理**。
-但 applog 目前**还没有消费这些字段**：新字段在 model 层被静默丢弃，数据库也没有列。因此当前最重要的不是“再开几个页面”，而是先做一次字段落地与 DNS 口径修正，否则新增板块会建立在错误的分母上。
+applog 已完成这些字段的落地：`0013_v2_fields.sql`、`records.go`、`ingest.go`、DNS/flow/quality API 与前端看板均已消费；历史 NULL 行只标记为 legacy，不进入新口径分母。
+因此当前重点转为**按真实 appdpi 样本校准阈值、观察字段填充率**，而不是继续扩大页面数量。
 
 推荐的最小产品组合：
 
@@ -23,26 +24,28 @@
 
 **不要为 TTL、TLS、VLAN、ASN、分方向字节、单字段速率各开一个页面。** 这些要么是已有页面的列/筛选，要么覆盖率不足，只能做条件子集或后置。
 
-## 1. 先决条件：新字段目前没有被 applog 消费
+## 1. 字段落地与消费矩阵（实施前 → 实施后）
 
 ### 1.1 消费矩阵
 
-| 新字段组 | model / schema / insert | API / UI | 结论 |
+| 新字段组 | model / schema / insert | API / UI | 状态 |
 |---|---|---|---|
-| DNS `direction/dns_id/query_ts/elapsed_ms/status/answers_count/min_ttl/aaaa/cname/query_size/response_size/tc` | 全部缺失：`internal/model/records.go` 的 DNS 结构、`0001_init.sql` 的 `dns_events`、`dnsInsertSQL` 都没有 | `/dns`、`/dns/health`、`/dns/repeat` 仍按旧字段 | **P0，必须先落库** |
-| flow `flow_id/app_source/domain_source/sni/host/tls_version/vlan/close_reason` | 全部缺失：`Flow` 结构、`flow_events`、`flowInsertSQL` 都没有 | `/sessions`、`/experience`、`/session-structure` 无法展示 | **P0** |
-| ip `rate_1s_valid/rate_60s_valid` | 速率值有，validity 字段缺失；`snapshots_1m` 没有 validity 列 | `/assets`、`/devices`、`/device-concurrency` 只能继续用旧 5s 速率 | **P1** |
-| peer `geo_iso/geo_source` 及 `country/province/city/district/isp` | `Peer` 结构和 `snapshots_1m` 没有地理列；flow/dns/traffic 有部分地理列 | 对端结构页仍写“对端只有 IP” | **P1/P2** |
-| traffic `flow_id/hit_ts/phase/action/...` | 已有 0011/0012 迁移和字段；仅旧样本为空 | `/traffic` 有行级过滤，但没有 flow join / hit-end 视图 | 已有存储，缺闭环视图 |
+| DNS `direction/dns_id/query_ts/elapsed_ms/status/answers_count/min_ttl/aaaa/cname/query_size/response_size/tc` | `records.go` + `0013_v2_fields.sql` + `dnsInsertSQL` 已落库 | `/dns` 行级字段/筛选、`/dns/health` 新口径、`/dns/repeat` query-only | **已实现** |
+| flow `flow_id/app_source/domain_source/sni/host/tls_version/vlan/close_reason` | `Flow` 结构、`flow_events`、`flowInsertSQL` 已落库 | `/sessions` 筛选/详情、`/session-structure` 结束原因、`/identification` 来源覆盖 | **已实现** |
+| ip `rate_1s_valid/rate_60s_valid` | `snapshots_1m` + `device_assets` + ingest/upsert 已落库 | `/assets` 优先有效 60s/1s 速率；`/quality` 有效性覆盖 | **已实现** |
+| peer `geo_iso/geo_source` 及 `country/province/city/district/isp` | 新增 `peer_geo` 最新态表 + ingest upsert | `/peer-structure` 地理列 | **已实现** |
+| traffic `flow_id/hit_ts/phase/action/...` | 已有 0011/0012 迁移和字段 | `/traffic` 行级过滤 + flow 跳转；`/traffic-intel` join 覆盖卡 | **已实现（等待真实 v2 traffic 样本）** |
 | `app_category` | 已是字符串列，但历史值是数字；新契约改为可读名 | `/top`、DNS/策略分类列可能混合旧数字和新中文 | 用 `app_cat_id` 聚合，字符串只展示 |
-| `hostname/vendor/asn/app_flags` | applog 仍有旧列/旧 UI | appdpi 已不再声明/输出这些字段 | **不要再做新板块**；UI 应显示“采集端不提供”而不是 0 |
+| `hostname/vendor/asn/app_flags` | applog 仍有旧列/旧 UI | appdpi 已不再声明/输出这些字段 | **不做新板块**；UI 不把缺失当 0 |
 
-### 1.2 三个必须先修的正确性问题
+### 1.2 三个正确性问题（已修正）
+
+> 以下 A/B/C 描述实施前的问题；修正结果见本节末尾“实施结果”。
 
 #### A. DNS query + response 双发会被现有统计当成两次查询
 
 交接文档明确：query 和 response 各发一条；query 没有 `rcode`，response 才有。
-applog 当前实现：
+实施前 applog 实现：
 
 - `DNSHealth` 用 `count(*)` 作为总量，用 `COALESCE(rcode,0)=0` 统计 NOERROR（`internal/store/dns_analytics.go:89-96`）。
 - `DNSRepeat` 直接对全部 `dns_events` 做 60s lag（`internal/store/dns_analytics.go:215-241`）。
@@ -73,14 +76,14 @@ applog 当前实现：
 - `retrans_c2s/retrans_s2c` 只有在观测到 TCP 载荷后才出现，此时 0 是有效观测；
 - traffic 的 QoE 仍是旧 `0=无样本` 语义，不能和 flow 混用。
 
-当前 `Experience` 的 SQL 对所有 flow 做 `COALESCE(retrans_*,0)` 求和，并拿全部包数作分母（`internal/store/experience.go:77-104`）。UDP/无观测流会以 0 进入分子、包数进入分母，重传率被系统性稀释。新数据落地后需要：
+实施前 `Experience` 的 SQL 对所有 flow 做 `COALESCE(retrans_*,0)` 求和，并拿全部包数作分母（`internal/store/experience.go:77-104`）。UDP/无观测流会以 0 进入分子、包数进入分母，重传率被系统性稀释。新数据落地后需要：
 
 - 重传率分母只取 `proto=6` 且 `retrans_* IS NOT NULL` 的流；
 - RTT 只取 `rtt_us IS NOT NULL`（旧数据 `0` 单独标为旧语义）；
 - 增加 `retrans_eligible_flows`、`retrans_eligible_pkts`、`rtt_missing`，让页面知道样本量；
 - 不要用 traffic 的 QoE 补 flow 的缺失。
 
-#### C. 新字段被静默丢弃，`rejected=0` 不能证明已消费
+#### C. 实施前新字段被静默丢弃，`rejected=0` 不能证明已消费
 
 `model.ParseLine` 使用固定结构体 + `json.Unmarshal`，没有 `DisallowUnknownFields`（`internal/model/records.go:295-394`）。appdpi 新增字段会被直接忽略：
 
@@ -89,6 +92,12 @@ applog 当前实现：
 - 交接文档 §6.2 的“rejected=0”只能证明语法/事务成功，**不能证明新字段落库**。
 
 验收应改为：用新 NDJSON 回放后，直接查对应列/字段，比较原始行与 API 输出；同时用 `meta.capabilities_by_type` 做字段覆盖对照。
+
+**实施结果（2026-12-10）**
+
+- DNS：新增 `direction/status/elapsed_ms` 等列；`DNSHealth` 新口径返回 `queries/responses/timeouts/paired/pairing_rate/legacy_rows`；timeout 的 3000ms 不进入 P50/P95；`/dns` 成功率按 response 统计；旧行单独提示。
+- QoE：`Experience` 重传分母只取 `proto=6` 且 `retrans_*` 有观测的流；新增 `RetransFlows/RetransPkts`；RTT 缺失单独展示，不再把缺失当 0。
+- 字段消费：ingest 显式写入新列；`/quality` 新增 `field_coverage`（字段、声明、填充率、样本数）；v2 集成测试直接断言列值。
 
 ### 1.3 历史数据与回放
 
@@ -327,19 +336,15 @@ traffic 侧字段已经入库，flow 侧 `flow_id` 是新交付补上的关键�
 - `/api/v1/traffic` / `/traffic/intel`：增加 `join_coverage`、`unmatched_rows`、`policy_app_rows`；`/sessions?flow_id=` 用于下钻。
 - `/api/v1/quality`：增加 `field_coverage`（sender × type × field 的三态）和 sampling/schema 变化标记。
 
-### 4.3 实现顺序
+### 4.3 实现顺序（全部完成）
 
-1. **P0 字段落地 + DNS/QoE 口径修正**（一次迁移 + model + insert + API 口径；不先做新页面）。
-2. **DNS 解析质量 2.0**（升级现有页）+ **/quality 字段覆盖**（验证字段真的到了）。
-3. **识别归属页**（新 `/identification` 或先做 `/quality` 子区）。
-4. **会话结束原因**（升级 `/session-structure` + `/sessions`）。
-5. **策略 flow join**（等 v2 样本 gate）。
-6. **对端地理/VLAN/速率有效性/异常判定**（条件字段，按覆盖率决定是否聚合）。
-7. 用真实 NDJSON 回放 + 重复投递验证：
-   - new fields 在库/API 可见；
-   - query/response 计数不重复；
-   - flow/traffic join 不跨 sender/重启误配；
-   - 老数据 NULL 不被当 0。
+1. **P0 字段落地 + DNS/QoE 口径修正**：已完成。
+2. **DNS 解析质量 2.0** + **/quality 字段覆盖**：已完成。
+3. **识别归属页**：新增 `/identification`（23 条路由）。
+4. **会话结束原因**：`/session-structure` + `/sessions` 已完成。
+5. **策略 flow join**：`/traffic-intel` 覆盖卡 + `/traffic` flow 跳转已完成；真实 v2 traffic 样本为空时显示“无样本”，不伪造。
+6. **对端地理/VLAN/速率有效性/异常判定**：已完成条件列/筛选与 info 级判定。
+7. 验证：v2 集成测试、全路由亮/暗色 23 页、1280/1440/1920、200 行宽表、搜索/侧栏均已执行；证据见 `docs/APPDI-V2-QA.md`。
 
 ## 5. 不建议做的“新板块”
 
@@ -353,14 +358,14 @@ traffic 侧字段已经入库，flow 侧 `flow_id` 是新交付补上的关键�
 - 区县地图/国家运营商主榜：区县 1.96%/11.45%，公网国家约 35.4%；只做明细或公网条件子集。
 - “识别率 100%” KPI：未识别是 DPI 客观边界，应该做“未知流量去向”，不是追求 100%。
 
-## 6. 未验证项与风险
+## 6. 未验证项与风险（实施后）
 
-- 新字段在真实 appdpi 产线上的填充率尚未在 applog 落库后测量；本报告只依据交接文档 + 旧字段实测。
+- 新字段在真实 appdpi 产线的长期填充率仍需观察；当前开发库是混合历史数据，`/quality` 的 field coverage 只代表当前样本。
 - `app_category` 新旧值混合：必须用 `app_cat_id` 聚合；可读字符串只用于展示。
 - `flow_id` 跨 sender/重启碰撞概率未实测；join 必须 sender + 时间窗，不能全局按 ID 匹配。
 - traffic 是否受 flow 采样影响未在真实链路确认；join 覆盖率只能描述，不能当完整率。
 - DNS `dns_id` 16 位 + 5 元组仍可能碰撞；配对结果要允许重复/无法配对，不能强行一一对应。
-- 所有阈值都是初始建议，需先只记录 7 天，按真实基线校准；当前不应直接生产告警。
+- 所有阈值都是初始建议（当前为 info/warn 级观察），需先记录 7 天按真实基线校准；不应直接当生产告警。
 - 历史 DNS 已混入 query 行且无 direction 时无法无损回填；生产需记录字段上线时间，或从原始 spool 回放重建。
 
 ## 7. 证据索引
@@ -372,14 +377,14 @@ traffic 侧字段已经入库，flow 侧 `flow_id` 是新交付补上的关键�
 - QoE 分母：`internal/store/experience.go:77-104`。
 - 异常：`internal/api/anomalies.go:37-94`；`internal/store/behavior.go:104`。
 - 前端入口：`web/src/router/modules/home.ts`；`web/src/views/dnsAnalysis/index.vue:196`；`web/src/views/dns/index.vue`；`web/src/views/quality/index.vue`。
-- 既有字段实测与旧结论：`docs/FIELD-FILL-RATES.md`、`docs/LOG-ANALYTICS-AUDIT.md`、`docs/APPDATA-UTILIZATION.md`。这些文档反映的是**新字段落地前**的状态，本文的增量结论以 appdpi 新交接文档为准。
+- 既有字段实测与旧结论：`docs/FIELD-FILL-RATES.md`、`docs/LOG-ANALYTICS-AUDIT.md`、`docs/APPDATA-UTILIZATION.md`。这些文档反映的是**新字段落地前**的状态；实施后的验收见 `docs/APPDI-V2-QA.md` 与 `docs/qa-evidence/2026-12-10-v2/`。
 
-### 7.1 开发库观测（仅作风险证据）
+### 7.1 开发库观测（实施后）
 
-2026-12-10 02:30 左右，本机 `applog_dev2`：
+2026-12-10 03:30 左右，本机 `applog_dev2`：
 
-- `dns_events` 约 9.8 万行，`rcode IS NULL` 约 3.85 万行；表无 `direction/status` 列。
-- 现有 health 公式 `COALESCE(rcode,0)=0` 会得到约 98% 的“成功率”，该数字不能直接当解析成功率。
-- `flow_events` 约 40 万行，表无 `flow_id/app_source/domain_source/sni/host/tls_version/vlan/close_reason`。
-- `snapshots_1m` 无 `rate_1s_valid/rate_60s_valid`，无 peer geo 列。
-- 这说明 appdpi capabilities 已声明新字段，但 applog 尚未消费；不能把 `rejected=0` 当作新字段验收通过。
+- `dns_events` 约 10 万行，其中新 `direction` 行约 1300 条、旧行约 9.5 万条；`/dns/health` 已把旧行计入 `legacy_rows`，不混入新 query/response 率。
+- `flow_events` 已包含 `flow_id/app_source/domain_source/sni/host/tls_version/vlan/close_reason`，但历史行多为 NULL；`/identification` 用 `modern_flows` 作新口径分母。
+- `snapshots_1m` / `device_assets` 已有 rate validity 列，当前有效样本比例低，`/quality` 直接显示。
+- `peer_geo` 已有行，`/peer-structure` 显示地理；未知地理保留空值。
+- traffic v2 样本仍为 0，`/traffic-intel` join 卡显示“无样本”而不是 0% 假结论。

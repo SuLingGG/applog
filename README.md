@@ -67,12 +67,17 @@ cd /home/suling/Workspace/panabit-appdpi
 |---|---|---|
 | 总览 | `/dashboard` | KPI、上下行/连接趋势、4 个 Top、协议分布 |
 | Top 排名 | `/top` | app/domain/peer/dev/port × 多种指标，服务端分页 |
-| 会话查询 | `/sessions` | flow 事件 keyset 分页、详情抽屉 |
-| DNS 查询 | `/dns` | qname/qtype/rcode/app_id，游标分页 |
-| 策略事件 | `/traffic` | 策略命中/阻断事件 |
+| 会话查询 | `/sessions` | flow 事件 keyset 分页、flow_id/close_reason/来源/VLAN |
+| 会话结构 | `/session-structure` | 时长/大小/长连接 + FIN/RST/idle |
+| 对端结构 | `/peer-structure` | 对端集中度、方向、地理 |
+| DNS 查询 | `/dns` | query/response、状态/延迟/答案/TTL |
+| DNS 解析分析 | `/dns-analysis` | 查询/应答率、超时、P50/P95、上游与失败域名 |
+| 识别覆盖 | `/identification` | app/domain 识别率、来源、未知 Top、设备覆盖 |
+| 策略事件 | `/traffic` | 策略命中/阻断事件，flow 跳转 |
+| 策略分析 | `/traffic-intel` | 策略聚合、动作/阶段、flow join 覆盖 |
 | 内网设备 | `/devices` | 按内网 IP 的流量排行，进入设备详情 |
 | 设备详情 | `/devices/:dev` | 单 IP 的 KPI、趋势、应用/对端 Top、最近会话 |
-| 数据质量 | `/quality` | 接入 batch、死信、设备延迟与采样率 |
+| 数据质量 | `/quality` | 接入质量、死信、采样与字段可观测性 |
 
 ## appdpi 侧配置
 

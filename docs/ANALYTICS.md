@@ -64,3 +64,47 @@ Top `country`/`isp` 维度与字段已就绪；appdpi 需要按 `docs/APPDI-CHAN
 - 无 URL/账号/NAT/威胁情报。
 - 采样 >1 时所有比例是采样估算；页面需结合 `sampling` 提示解读。
 - 异常阈值是启发式，需结合真实基线调参。
+
+## appdpi v2 新增分析
+
+### DNS 解析质量 `/dns-analysis` + `/dns`
+
+新契约 query/response 各一条：查询数只统计 `direction=query`；应答/失败率只统计
+`direction=response`；timeout 的 `elapsed_ms=3000` 是合成值，不进入延迟分位数。
+`direction` 为空的历史行单独计入 `legacy_rows`，不参与新 query/response 比率。
+延迟、状态、答案数、最小 TTL、A/AAAA/CNAME、TC 均来自 v2 字段；重复解析仍是
+60 秒内同设备/域名/类型的再次 query，不是 cache_hit。
+
+### 识别覆盖 `/identification`
+
+只读 flow 事件，按 `app_source`/`domain_source` 统计覆盖；`none` 是有字段但未识别，
+NULL 是旧数据/未采集，两者不能合并。flow 采样和 `flow_min_bytes` 是非随机过滤，
+所有绝对值/比例都标注“样本内”，未知 Top 按 proto/dport 下钻。
+
+### 会话结束原因 `/session-structure` + `/sessions`
+
+`close_reason` 只有 fin/rst/idle；分母只算有 close_reason 的 TCP 流。RST 不等于策略
+阻断；缺失字段不能当作 idle。`/sessions` 增加 flow_id、close_reason、识别来源、SNI/Host、
+TLS/VLAN 字段和 flow_id/close_reason 过滤。
+
+### 策略命中 × 会话 `/traffic-intel` + `/traffic`
+
+v2 traffic 的 `flow_id` 与 flow join；同一 flow 可能多次 hit，必须按 flow_id 去重；
+flow 采样/最小字节过滤会让 join 覆盖天然小于 100%，先显示覆盖率，不把缺口当异常。
+traffic v2 真实样本不足时页面只显示“暂无 v2 策略事件”。
+
+### 对端地理 `/peer-structure`
+
+peer 快照的地理写入 `peer_geo` 最新态；对端表展示国家/运营商和缺失“—”。ASN 数据源
+不提供，不做、不伪造 0。
+
+### 字段可观测性 `/quality`
+
+新增 sender × type × field 的 `field_coverage`：`declared` 来自 capabilities，
+`fill_rate` 是最近窗口非 NULL 比例。必须区分旧数据 NULL、无样本和有值 0。
+
+### 判定项（异常中心）
+
+新增 DNS 超时/慢解析/上游超时/NXDOMAIN、TCP RST、QoE 缺失、策略/flow join 覆盖；
+所有阈值先按 7 天基线校准，`denominator/window_seconds` 随 item 返回。旧 `retrans` 分母
+已改为只统计有 QoE 观测的 TCP 流，避免 UDP 稀释。

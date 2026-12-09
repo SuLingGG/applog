@@ -1,5 +1,25 @@
 # 更新日志
 
+## 2026-12-10
+
+### 新增
+
+- 接入 appdpi v2 日志：DNS query/response、flow 生命周期/识别来源、ip 速率有效性、peer 地理、traffic/flow 关联。
+- 新增「识别覆盖」页面，展示 app/domain 识别率、来源构成、未知流量 Top、设备覆盖。
+- 新增字段可观测性矩阵（`/quality`）：capabilities 声明 vs 实际填充。
+- 新增 DNS 解析质量：查询/应答率、超时、P50/P95、状态/上游、答案数/TTL/TC。
+- 会话结构增加 FIN/RST/idle 结束原因；会话查询支持 flow_id/close_reason/VLAN/来源。
+- 策略分析增加 traffic ↔ flow 关联覆盖和策略命中明细；策略事件可跳转会话。
+- 对端结构增加国家/运营商与地理覆盖；Top 增加 VLAN 维度；资产展示有效 60s/1s 速率。
+- 异常中心增加 DNS 超时/慢解析/上游超时、RST、QoE 缺失、策略/flow join 覆盖判定；异常项带分母/窗口。
+- 新增迁移 `0013_v2_fields.sql` 与 v2 字段集成测试。
+
+### 优化
+
+- DNS 查询/应答不再重复计数；旧 direction=NULL 行单独标记，不混入新比率。
+- QoE 重传率分母只统计有 TCP 观测的流，避免 UDP 稀释。
+- 导出 CSV 增加 flow_id/close_reason/来源及 DNS v2 字段。
+
 ## v0.2.0（2026-12-08）
 
 首个 MVP 收尾版本。发布说明与已知边界见 [`docs/RELEASE-v0.2.0.md`](docs/RELEASE-v0.2.0.md)。
