@@ -312,6 +312,84 @@ export const getDNS = (params: DnsParams) =>
     params: cleanParams(params)
   });
 
+/** DNS 健康分析（GET /api/v1/dns/health） */
+export interface DNSBucketRow {
+  key: string;
+  hits: number;
+}
+
+export interface DNSUPstreamRow {
+  peer: string;
+  hits: number;
+  nxdomain: number;
+  other: number;
+  country?: string;
+  province?: string;
+  city?: string;
+  district?: string;
+  isp?: string;
+}
+
+export interface DNSFailureRow {
+  qname: string;
+  hits: number;
+  fails: number;
+  nxdomain: number;
+  devices: number;
+}
+
+export interface DNSHealthResult {
+  from: string;
+  to: string;
+  total: number;
+  unique_qnames: number;
+  devices: number;
+  upstreams: number;
+  noerror: number;
+  nxdomain: number;
+  servfail: number;
+  refused: number;
+  other: number;
+  trunc: number;
+  any: number;
+  qtype_rows: DNSBucketRow[];
+  rcode_rows: DNSBucketRow[];
+  upstream_rows: DNSUPstreamRow[];
+  failure_rows: DNSFailureRow[];
+}
+
+export interface DNSRepeatRow {
+  dev: string;
+  qname: string;
+  qtype: number;
+  hits: number;
+  repeats: number;
+  first: string;
+  last: string;
+}
+
+export interface DNSRepeatResult {
+  from: string;
+  to: string;
+  window_seconds: number;
+  queries: number;
+  repeat_queries: number;
+  pairs: number;
+  repeated_pairs: number;
+  repeat_rate: number;
+  rows: DNSRepeatRow[];
+}
+
+export const getDNSHealth = (params: { from: string; to: string; sender?: string; limit?: number }) =>
+  http.request<DNSHealthResult>("get", "/api/v1/dns/health", {
+    params: cleanParams(params)
+  });
+
+export const getDNSRepeat = (params: { from: string; to: string; sender?: string; limit?: number }) =>
+  http.request<DNSRepeatResult>("get", "/api/v1/dns/repeat", {
+    params: cleanParams(params)
+  });
+
 /** 策略/阻断事件行（GET /api/v1/traffic） */
 export interface TrafficRow {
   id: number;

@@ -39,6 +39,8 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/sessions", s.requireAuth(s.handleSessions))
 	mux.HandleFunc("GET /api/v1/dns", s.requireAuth(s.handleDNS))
 	mux.HandleFunc("GET /api/v1/dns/intel", s.requireAuth(s.handleDNSIntel))
+	mux.HandleFunc("GET /api/v1/dns/health", s.requireAuth(s.handleDNSHealth))
+	mux.HandleFunc("GET /api/v1/dns/repeat", s.requireAuth(s.handleDNSRepeat))
 	mux.HandleFunc("GET /api/v1/traffic", s.requireAuth(s.handleTraffic))
 	mux.HandleFunc("GET /api/v1/traffic/intel", s.requireAuth(s.handleTrafficIntel))
 	mux.HandleFunc("GET /api/v1/devices", s.requireAuth(s.handleDevices))

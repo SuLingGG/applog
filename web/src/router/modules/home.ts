@@ -58,6 +58,15 @@ export default {
       }
     },
     {
+      path: "/dns-analysis",
+      name: "DNSAnalysis",
+      component: () => import("@/views/dnsAnalysis/index.vue"),
+      meta: {
+        title: "DNS 解析分析",
+        icon: "ep/data-analysis"
+      }
+    },
+    {
       path: "/experience",
       name: "Experience",
       component: () => import("@/views/experience/index.vue"),

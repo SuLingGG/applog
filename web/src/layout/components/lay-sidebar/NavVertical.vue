@@ -50,7 +50,7 @@ const NAV_GROUPS = [
   {
     key: "domain-device",
     title: "域名与设备",
-    paths: ["/domain-intel", "/dns", "/devices", "/behavior", "/assets"]
+    paths: ["/domain-intel", "/dns", "/dns-analysis", "/devices", "/behavior", "/assets"]
   },
   {
     key: "governance",

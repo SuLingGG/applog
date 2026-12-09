@@ -155,6 +155,17 @@ keyset 分页：`next_cursor` 是不透明字符串，原样回传即可。
 `GET /api/v1/dns` 参数 `from to sender dev qname qtype rcode app_id limit cursor`，
 返回 `{"rows":[...],"next_cursor":"","has_more":false}`。
 
+`GET /api/v1/dns/health` 参数 `from to sender limit`：返回窗口内
+`total/unique_qnames/devices/upstreams/noerror/nxdomain/servfail/refused/other/trunc/any`，
+以及 `qtype_rows`、`rcode_rows`、`upstream_rows`（含国家/省/市/区县/ISP）、
+`failure_rows`（失败域名 Top）。`other` 目前主要是 `rcode=4` NOTIMP，不能并入
+NOERROR，也不能只算 NXDOMAIN。
+
+`GET /api/v1/dns/repeat` 参数 `from to sender limit`：以同 `dev+qname+qtype`
+在 60 秒内再次查询为“重复解析”，返回 `queries/repeat_queries/pairs/repeated_pairs/
+repeat_rate/window_seconds` 与 Top 明细。DNS 日志没有查询开始时间、TTL 或
+`cache_hit`，该指标只能表示“缓存未命中/重试候选”，不能称为缓存命中率。
+
 `GET /api/v1/traffic` 参数 `from to sender dev dst flow_id type action phase mode policy_id limit cursor`。
 行对象在旧字段（`type/desc/appname/appcname`）之外，透出 appdpi schema=2 的
 `phase/hit_ts/flow_id/action/rule_desc/sched/app_name*/domain*/src_mac/src_host/district/

@@ -25,6 +25,18 @@
 | 策略聚合 | 按策略/设备/动作/应用/地区/阶段 | `/traffic/intel` 新增 `action_rows`、`app_rows`、`region_rows`、`phase_rows`、`total_bytes`、`allow/deny/shape/enforce` | `/traffic-intel` 2×2 分析卡 |
 | 数据面健康 | 沿用 ingestion 批次/质量页 | `/quality` | `/quality` |
 
+## 2.1 DNS 解析分析（本次新增）
+
+| 数据 | API | 页面 |
+|---|---|---|
+| 应答码/查询类型/上游/失败域名 | `GET /api/v1/dns/health` | `/dns-analysis` 解析健康 2×2 |
+| 60s 内同设备同域名同类型重复查询 | `GET /api/v1/dns/repeat` | `/dns-analysis` 重复解析 |
+| 设备过滤、时间窗口 | 两个接口均支持 `from/to/sender/limit` | 复用 QueryForm |
+
+边界：当前 DNS 日志没有 query→response 时间、TTL、cache_hit，因此页面明确不展示
+“DNS 延迟/缓存命中率”；重复解析只作为缓存未命中/重试候选。详见
+[LOG-ANALYTICS-AUDIT.md](LOG-ANALYTICS-AUDIT.md)。
+
 ## 3. 已知边界
 
 - 历史 traffic 行没有 canonical 字段，`bytes_*`、`rule_desc`、`phase` 为空是正常；新批次才有完整值。
