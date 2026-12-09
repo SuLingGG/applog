@@ -105,7 +105,7 @@
 
 | 参数 | 取值 |
 |---|---|
-| `dim` | `app` `domain` `peer` `dev` `port` `ifname` `country` |
+| `dim` | `app` `domain` `peer` `dev` `port` `ifname` |
 | `metric` | `bytes`(默认) `bytes_in` `bytes_out` `pkts` `flows` `conns` `rate` |
 | `from` `to` `sender` | 同上 |
 | `dev` | 内网 IP 精确过滤（设备详情页用） |
