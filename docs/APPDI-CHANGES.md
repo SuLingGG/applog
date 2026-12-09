@@ -1,5 +1,7 @@
 # appdpi 侧需要新增/调整的字段
 
+> 2026-12-09 appdpi v2 交付后，本文的部分“不可做/待补”结论已变化；applog 目前尚未消费新字段。最新增量调查见 [APPDI-V2-OPPORTUNITIES.md](APPDI-V2-OPPORTUNITIES.md)。
+
 本文是 applog 已经实现或已预留消费能力、但需要 appdpi 侧补充的接口/字段。applog 对缺失字段
 一律返回 `null` / 展示“未知”，不推断、不补零；appdpi 补齐后无需改 applog 查询协议。
 

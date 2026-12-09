@@ -1,5 +1,7 @@
 # 日志字段填充率核查
 
+> 2026-12-09 appdpi v2 交付后，本文的部分“不可做/待补”结论已变化；applog 目前尚未消费新字段。最新增量调查见 [APPDI-V2-OPPORTUNITIES.md](APPDI-V2-OPPORTUNITIES.md)。
+
 采样时点：2026-12-09 09:xx（本地时区），窗口最近 24 小时，真实 appdpi
 sender `f92cb4469ec4`。所有比例均为本次实测，不是估算。
 

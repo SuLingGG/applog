@@ -1,5 +1,7 @@
 # appdpi 新日志字段建议
 
+> 2026-12-09 appdpi v2 交付后，本文的部分“不可做/待补”结论已变化；applog 目前尚未消费新字段。最新增量调查见 [APPDI-V2-OPPORTUNITIES.md](APPDI-V2-OPPORTUNITIES.md)。
+
 目标：补足“看得到现象、解释不了原因”的缺口。原则：**只做 additive**，
 `schema` 保持 2；未识别字段收集端必须能忽略；每个新字段同时写进
 `meta.capabilities_by_type`，收集端按能力判定“真的没有”还是“真的是 0”。

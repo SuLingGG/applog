@@ -1,5 +1,7 @@
 # appdpi 数据利用清单
 
+> 2026-12-09 appdpi v2 交付后，本文的部分“不可做/待补”结论已变化；applog 目前尚未消费新字段。最新增量调查见 [APPDI-V2-OPPORTUNITIES.md](APPDI-V2-OPPORTUNITIES.md)。
+
 更新时间：2026-12-09。对应 appdpi `088faad`（traffic canonical body v2、区县地理、策略 hit/end）。字段填充率见 [FIELD-FILL-RATES.md](FIELD-FILL-RATES.md)。
 
 ## 1. 本次 appdpi 变动
