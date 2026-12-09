@@ -8,6 +8,8 @@
 | [`PLAN.md`](PLAN.md) | 第一轮范围、目录结构、schema/API/页面计划 |
 | [`api.md`](api.md) | `/api/v1/*` 与 `/v1/ingest` 的 HTTP 契约 |
 | [`DESIGN.md`](DESIGN.md) | 前端设计规范：色彩/间距、卡片、表格、图例、弹窗、页面映射 |
+| [`FRONTEND-QA.md`](FRONTEND-QA.md) | 前端 QA 清单、测试矩阵、判定标准与安全清理门禁 |
+| [`FRONTEND-QA-REPORT.md`](FRONTEND-QA-REPORT.md) | 2026-12-09 前端 QA 结果、证据与修复建议 |
 | [`appdpi-bug-http-auth.md`](appdpi-bug-http-auth.md) | appdpi `c0596ca` 的 Authorization 头缺 CRLF（含证据与兼容处理） |
 | [`../AGENTS.md`](../AGENTS.md) | 代理/贡献者规则、门禁、配置面与证据边界 |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | 使用者可感知的变更 |
