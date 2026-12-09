@@ -15,6 +15,10 @@ function pct(value: number, total: number): string {
   return total ? `${((value / total) * 100).toFixed(1)}%` : "0.0%";
 }
 
+function closeLabel(key: string): string {
+  return key === "fin" ? "FIN 正常关闭" : key === "rst" ? "RST 重置" : key === "idle" ? "idle 老化" : "旧数据/未知";
+}
+
 function duration(ms?: number): string {
   if (!ms || ms <= 0) return "-";
   if (ms < 1000) return `${Math.round(ms)} ms`;
@@ -97,6 +101,33 @@ onMounted(() => {
 
     <div class="structure-grid">
       <el-card shadow="never" class="panel">
+        <template #header>结束原因</template>
+        <div class="table-fill">
+          <vxe-table
+            :data="data?.close_rows ?? []"
+            :loading="loading"
+            height="100%"
+            size="small"
+            show-overflow
+            empty-text="暂无 close_reason 数据（flow 日志可能未开启或仍是旧版本）"
+          >
+            <vxe-column field="label" title="结束原因" min-width="150">
+              <template #default="{ row }">{{ closeLabel(row.key) }}</template>
+            </vxe-column>
+            <vxe-column field="flows" title="TCP 会话" width="100" align="right">
+              <template #default="{ row }">{{ formatNumber(row.flows) }}</template>
+            </vxe-column>
+            <vxe-column field="pct" title="占比" width="90" align="right">
+              <template #default="{ row }">{{ row.pct.toFixed(1) }}%</template>
+            </vxe-column>
+            <vxe-column field="bytes" title="流量" width="120" align="right">
+              <template #default="{ row }">{{ formatBytes(row.bytes) }}</template>
+            </vxe-column>
+          </vxe-table>
+        </div>
+      </el-card>
+
+      <el-card shadow="never" class="panel">
         <template #header>时长分布</template>
         <div class="table-fill">
           <vxe-table
@@ -145,6 +176,11 @@ onMounted(() => {
           </vxe-table>
         </div>
       </el-card>
+    </div>
+
+    <div class="data-note">
+      结束原因只对 TCP 且有 close_reason 的流统计；RST 不等于策略阻断，不能据此做因果判断。
+      缺失 close_reason 的流（旧数据/采集端未提供）不当作 idle。
     </div>
 
     <el-card shadow="never" class="panel longest-panel">

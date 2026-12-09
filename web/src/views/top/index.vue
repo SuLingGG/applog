@@ -100,7 +100,8 @@ const dimOptions: Array<{ label: string; value: TopDim }> = [
   { label: "对端", value: "peer" },
   { label: "设备", value: "dev" },
   { label: "端口", value: "port" },
-  { label: "接口", value: "ifname" }
+  { label: "接口", value: "ifname" },
+  { label: "VLAN", value: "vlan" }
 ];
 
 const metricOptions: Array<{ label: string; value: TopMetric }> = [
@@ -299,6 +300,9 @@ function goSessions(row: TopRow) {
       break;
     case "ifname":
       query.ifname = row.label || row.key;
+      break;
+    case "vlan":
+      query.vlan = row.label || row.key;
       break;
   }
   router.push({ path: "/sessions", query });

@@ -8,37 +8,41 @@ import (
 
 // ExperienceRow 是一个应用/接口/域名的网络体验聚合。
 type ExperienceRow struct {
-	Key         string  `json:"key"`
-	Label       string  `json:"label"`
-	Flows       int64   `json:"flows"`
-	Bytes       int64   `json:"bytes"`
-	Pkts        int64   `json:"pkts"`
-	RTTP50      int64   `json:"rtt_p50_us"`
-	RTTP95      int64   `json:"rtt_p95_us"`
-	ClntP95     int64   `json:"clnt_p95_us"`
-	MSSAvg      int64   `json:"mss_avg"`
-	RetransC2S  int64   `json:"retrans_c2s"`
-	RetransS2C  int64   `json:"retrans_s2c"`
-	RetransRate float64 `json:"retrans_rate"`
-	RTTFlows    int64   `json:"rtt_flows"`
-	RTTMissing  int64   `json:"rtt_missing"`
+	Key          string  `json:"key"`
+	Label        string  `json:"label"`
+	Flows        int64   `json:"flows"`
+	Bytes        int64   `json:"bytes"`
+	Pkts         int64   `json:"pkts"`
+	RTTP50       int64   `json:"rtt_p50_us"`
+	RTTP95       int64   `json:"rtt_p95_us"`
+	ClntP95      int64   `json:"clnt_p95_us"`
+	MSSAvg       int64   `json:"mss_avg"`
+	RetransC2S   int64   `json:"retrans_c2s"`
+	RetransS2C   int64   `json:"retrans_s2c"`
+	RetransFlows int64   `json:"retrans_flows"`
+	RetransPkts  int64   `json:"retrans_pkts"`
+	RetransRate  float64 `json:"retrans_rate"`
+	RTTFlows     int64   `json:"rtt_flows"`
+	RTTMissing   int64   `json:"rtt_missing"`
 }
 
 type Experience struct {
-	From        time.Time       `json:"from"`
-	To          time.Time       `json:"to"`
-	Dim         string          `json:"dim"`
-	Flows       int64           `json:"flows"`
-	Bytes       int64           `json:"bytes"`
-	Pkts        int64           `json:"pkts"`
-	RTTP50      int64           `json:"rtt_p50_us"`
-	RTTP95      int64           `json:"rtt_p95_us"`
-	ClntP95     int64           `json:"clnt_p95_us"`
-	MSSAvg      int64           `json:"mss_avg"`
-	Retrans     int64           `json:"retrans"`
-	RetransRate float64         `json:"retrans_rate"`
-	RTTFlows    int64           `json:"rtt_flows"`
-	Rows        []ExperienceRow `json:"rows"`
+	From         time.Time       `json:"from"`
+	To           time.Time       `json:"to"`
+	Dim          string          `json:"dim"`
+	Flows        int64           `json:"flows"`
+	Bytes        int64           `json:"bytes"`
+	Pkts         int64           `json:"pkts"`
+	RTTP50       int64           `json:"rtt_p50_us"`
+	RTTP95       int64           `json:"rtt_p95_us"`
+	ClntP95      int64           `json:"clnt_p95_us"`
+	MSSAvg       int64           `json:"mss_avg"`
+	Retrans      int64           `json:"retrans"`
+	RetransFlows int64           `json:"retrans_flows"`
+	RetransPkts  int64           `json:"retrans_pkts"`
+	RetransRate  float64         `json:"retrans_rate"`
+	RTTFlows     int64           `json:"rtt_flows"`
+	Rows         []ExperienceRow `json:"rows"`
 }
 
 type ExperienceFilter struct {
@@ -80,16 +84,20 @@ func (s *Store) Experience(ctx context.Context, f ExperienceFilter) (Experience,
 			COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY rtt_us) FILTER (WHERE rtt_us>0),0)::bigint,
 			COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY clnt_us) FILTER (WHERE clnt_us>0),0)::bigint,
 			COALESCE(avg(mss) FILTER (WHERE mss>0),0)::bigint,
-			COALESCE(sum(COALESCE(retrans_c2s,0)+COALESCE(retrans_s2c,0)),0),
+			COALESCE(sum(COALESCE(retrans_c2s,0)+COALESCE(retrans_s2c,0))
+				FILTER (WHERE proto=6 AND (retrans_c2s IS NOT NULL OR retrans_s2c IS NOT NULL)),0),
+			count(*) FILTER (WHERE proto=6 AND (retrans_c2s IS NOT NULL OR retrans_s2c IS NOT NULL)),
+			COALESCE(sum(COALESCE(pkts_c2s,0)+COALESCE(pkts_s2c,0))
+				FILTER (WHERE proto=6 AND (retrans_c2s IS NOT NULL OR retrans_s2c IS NOT NULL)),0),
 			count(*) FILTER (WHERE rtt_us>0)
 		FROM flow_events WHERE `+where, args...).
 		Scan(&out.Flows, &out.Bytes, &out.Pkts, &out.RTTP50, &out.RTTP95, &out.ClntP95,
-			&out.MSSAvg, &out.Retrans, &out.RTTFlows)
+			&out.MSSAvg, &out.Retrans, &out.RetransFlows, &out.RetransPkts, &out.RTTFlows)
 	if err != nil {
 		return out, fmt.Errorf("体验汇总: %w", err)
 	}
-	if out.Pkts > 0 {
-		out.RetransRate = float64(out.Retrans) / float64(out.Pkts)
+	if out.RetransPkts > 0 {
+		out.RetransRate = float64(out.Retrans) / float64(out.RetransPkts)
 	}
 
 	args = append(args, f.Limit)
@@ -100,7 +108,13 @@ func (s *Store) Experience(ctx context.Context, f ExperienceFilter) (Experience,
 			COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY rtt_us) FILTER (WHERE rtt_us>0),0)::bigint,
 			COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY clnt_us) FILTER (WHERE clnt_us>0),0)::bigint,
 			COALESCE(avg(mss) FILTER (WHERE mss>0),0)::bigint,
-			COALESCE(sum(COALESCE(retrans_c2s,0)),0), COALESCE(sum(COALESCE(retrans_s2c,0)),0),
+			COALESCE(sum(COALESCE(retrans_c2s,0))
+				FILTER (WHERE proto=6 AND (retrans_c2s IS NOT NULL OR retrans_s2c IS NOT NULL)),0),
+			COALESCE(sum(COALESCE(retrans_s2c,0))
+				FILTER (WHERE proto=6 AND (retrans_c2s IS NOT NULL OR retrans_s2c IS NOT NULL)),0),
+			count(*) FILTER (WHERE proto=6 AND (retrans_c2s IS NOT NULL OR retrans_s2c IS NOT NULL)),
+			COALESCE(sum(COALESCE(pkts_c2s,0)+COALESCE(pkts_s2c,0))
+				FILTER (WHERE proto=6 AND (retrans_c2s IS NOT NULL OR retrans_s2c IS NOT NULL)),0),
 			count(*) FILTER (WHERE rtt_us>0), count(*) FILTER (WHERE rtt_us IS NULL OR rtt_us=0)
 		FROM flow_events WHERE %s
 		GROUP BY %s ORDER BY count(*) DESC, 6 DESC LIMIT $%d`,
@@ -114,11 +128,11 @@ func (s *Store) Experience(ctx context.Context, f ExperienceFilter) (Experience,
 		var r ExperienceRow
 		if err := rows.Scan(&r.Key, &r.Label, &r.Flows, &r.Bytes, &r.Pkts, &r.RTTP50,
 			&r.RTTP95, &r.ClntP95, &r.MSSAvg, &r.RetransC2S, &r.RetransS2C,
-			&r.RTTFlows, &r.RTTMissing); err != nil {
+			&r.RetransFlows, &r.RetransPkts, &r.RTTFlows, &r.RTTMissing); err != nil {
 			return out, err
 		}
-		if r.Pkts > 0 {
-			r.RetransRate = float64(r.RetransC2S+r.RetransS2C) / float64(r.Pkts)
+		if r.RetransPkts > 0 {
+			r.RetransRate = float64(r.RetransC2S+r.RetransS2C) / float64(r.RetransPkts)
 		}
 		out.Rows = append(out.Rows, r)
 	}

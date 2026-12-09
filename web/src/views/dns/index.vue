@@ -32,6 +32,8 @@ const filters = reactive({
   qname: "",
   qtype: "",
   rcode: "",
+  direction: "",
+  status: "",
   app_id: ""
 });
 
@@ -86,6 +88,8 @@ const { rows, loading: listLoading, page, hasMore, fetchPage, reset, next, prev,
         qname: filters.qname,
         qtype: filters.qtype,
         rcode: filters.rcode,
+        direction: filters.direction,
+        status: filters.status,
         app_id: filters.app_id,
         limit: pageSize.value,
         cursor
@@ -106,8 +110,10 @@ const pageInsights = computed<InsightItem[]>(() => {
       color: "var(--rp-c3)"
     }
   ].filter(item => item.value > 0);
-  const noerror = list.filter(row => Number(row.rcode ?? 0) === 0).length;
-  const failures = list.length - noerror;
+  const responses = list.filter(row => row.direction !== "query");
+  const noerror = responses.filter(row => row.status === "ok" || (!row.status && Number(row.rcode ?? 0) === 0)).length;
+  const failures = responses.length - noerror;
+  const queries = list.filter(row => row.direction === "query").length;
   const appCounts = new Map<string, number>();
   list.forEach(row => {
     const key = appLabel(row);
@@ -116,9 +122,9 @@ const pageInsights = computed<InsightItem[]>(() => {
   const topApp = [...appCounts.entries()].sort((a, b) => b[1] - a[1])[0];
   return [
     {
-      label: "当前页查询",
+      label: "当前页记录",
       value: formatNumber(list.length),
-      hint: `${formatNumber(uniqueDomains)} 个唯一域名`,
+      hint: `${formatNumber(queries)} query · ${formatNumber(responses.length)} response · ${formatNumber(uniqueDomains)} 个域名`,
       color: "var(--rp-c1)",
     },
     {
@@ -129,7 +135,7 @@ const pageInsights = computed<InsightItem[]>(() => {
     },
     {
       label: "解析成功率",
-      value: `${list.length ? ((noerror / list.length) * 100).toFixed(1) : "0.0"}%`,
+      value: `${responses.length ? ((noerror / responses.length) * 100).toFixed(1) : "0.0"}%`,
       hint: failures ? `${formatNumber(failures)} 条异常响应` : "全部 NOERROR",
       color: failures ? "var(--rp-gold)" : "var(--rp-foam)",
     },
@@ -202,6 +208,8 @@ function handleReset(payload: { from: string; to: string }) {
   filters.qname = "";
   filters.qtype = "";
   filters.rcode = "";
+  filters.direction = "";
+  filters.status = "";
   filters.app_id = "";
   reset();
 }
@@ -241,6 +249,21 @@ onMounted(async () => {
             <el-option v-for="item in rcodes" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
+        <el-form-item label="方向">
+          <el-select v-model="filters.direction" clearable placeholder="全部" style="width: 110px">
+            <el-option label="query" value="query" />
+            <el-option label="response" value="response" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="filters.status" clearable placeholder="全部" style="width: 120px">
+            <el-option label="ok" value="ok" />
+            <el-option label="timeout" value="timeout" />
+            <el-option label="nxdomain" value="nxdomain" />
+            <el-option label="servfail" value="servfail" />
+            <el-option label="refused" value="refused" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="App ID">
           <el-input v-model="filters.app_id" clearable placeholder="如 342" style="width: 110px" />
         </el-form-item>
@@ -274,8 +297,21 @@ onMounted(async () => {
           <vxe-column field="qtype" title="类型" width="90" sortable>
             <template #default="{ row }">{{ qtypeLabel(row.qtype) }}</template>
           </vxe-column>
-          <vxe-column field="rcode" title="RCODE" width="130" sortable>
+          <vxe-column field="direction" title="方向" width="80">
+            <template #default="{ row }">{{ row.direction || "legacy" }}</template>
+          </vxe-column>
+          <vxe-column field="status" title="状态" width="100">
+            <template #default="{ row }">{{ row.status || "-" }}</template>
+          </vxe-column>
+          <vxe-column field="rcode" title="RCODE" width="120" sortable>
             <template #default="{ row }">{{ rcodeLabel(row.rcode) }}</template>
+          </vxe-column>
+          <vxe-column field="elapsed_ms" title="延迟" width="90" align="right">
+            <template #default="{ row }">{{ row.elapsed_ms != null ? `${row.elapsed_ms} ms` : "—" }}</template>
+          </vxe-column>
+          <vxe-column field="answers_count" title="答案数" width="80" align="right" />
+          <vxe-column field="min_ttl" title="TTL" width="80" align="right">
+            <template #default="{ row }">{{ row.min_ttl != null ? `${row.min_ttl}s` : "—" }}</template>
           </vxe-column>
           <vxe-column field="a" title="解析结果" min-width="160"  sortable />
           <vxe-column field="app_category" title="分类" width="110" />
@@ -314,7 +350,11 @@ onMounted(async () => {
         <el-descriptions-item label="DNS 服务器">{{ activeRow.peer || "-" }}</el-descriptions-item>
         <el-descriptions-item label="域名">{{ activeRow.qname }}</el-descriptions-item>
         <el-descriptions-item label="类型">{{ qtypeLabel(activeRow.qtype) }}</el-descriptions-item>
+        <el-descriptions-item label="方向 / 状态">{{ activeRow.direction || "legacy" }} / {{ activeRow.status || "-" }}</el-descriptions-item>
         <el-descriptions-item label="RCODE">{{ rcodeLabel(activeRow.rcode) }}</el-descriptions-item>
+        <el-descriptions-item label="延迟">{{ activeRow.elapsed_ms != null ? `${activeRow.elapsed_ms} ms` : "—" }}</el-descriptions-item>
+        <el-descriptions-item label="答案数 / 最小 TTL">{{ activeRow.answers_count ?? "—" }} / {{ activeRow.min_ttl != null ? `${activeRow.min_ttl}s` : "—" }}</el-descriptions-item>
+        <el-descriptions-item label="AAAA / CNAME">{{ activeRow.aaaa || "—" }} / {{ activeRow.cname || "—" }}</el-descriptions-item>
         <el-descriptions-item label="解析结果">{{ activeRow.a || "-" }}</el-descriptions-item>
         <el-descriptions-item label="应用">{{ appLabel(activeRow) }}</el-descriptions-item>
         <el-descriptions-item label="应用分类">{{ activeRow.app_category || "-" }}</el-descriptions-item>

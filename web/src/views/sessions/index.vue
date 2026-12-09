@@ -62,6 +62,11 @@ const filters = reactive({
   proto: queryValue("proto"),
   sport: queryValue("sport"),
   dport: queryValue("dport"),
+  flow_id: queryValue("flow_id"),
+  close_reason: queryValue("close_reason"),
+  app_source: queryValue("app_source"),
+  domain_source: queryValue("domain_source"),
+  vlan: queryValue("vlan"),
   min_bytes: queryValue("min_bytes")
 });
 
@@ -126,6 +131,10 @@ const pageInsights = computed<InsightItem[]>(() => {
   ];
 });
 
+function closeReasonLabel(value?: string): string {
+  return value === "fin" ? "FIN" : value === "rst" ? "RST" : value === "idle" ? "idle" : "—";
+}
+
 // 语义来自 appdpi log-records.md §14.4：struct flow.tcp_setup 的数值。
 const tcpStates: Record<number, string> = {
   0: "中流",
@@ -171,6 +180,11 @@ function buildParams() {
     proto: filters.proto,
     sport: filters.sport,
     dport: filters.dport,
+    flow_id: filters.flow_id,
+    close_reason: filters.close_reason,
+    app_source: filters.app_source,
+    domain_source: filters.domain_source,
+    vlan: filters.vlan,
     min_bytes: filters.min_bytes,
     limit: pageSize.value,
     cursor: cursor.value
@@ -266,6 +280,11 @@ function handleReset(payload: { from: string; to: string }) {
   filters.proto = "";
   filters.sport = "";
   filters.dport = "";
+  filters.flow_id = "";
+  filters.close_reason = "";
+  filters.app_source = "";
+  filters.domain_source = "";
+  filters.vlan = "";
   filters.min_bytes = "";
   resetAndLoad();
 }
@@ -375,6 +394,19 @@ onMounted(async () => {
           placeholder="如 443"
         />
       </el-form-item>
+      <el-form-item label="Flow ID">
+        <el-input v-model="filters.flow_id" class="field-md" clearable placeholder="来自策略事件" />
+      </el-form-item>
+      <el-form-item label="结束原因">
+        <el-select v-model="filters.close_reason" class="field-sm" clearable placeholder="全部">
+          <el-option label="FIN" value="fin" />
+          <el-option label="RST" value="rst" />
+          <el-option label="idle" value="idle" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="VLAN">
+        <el-input v-model="filters.vlan" class="field-sm" clearable placeholder="如 100" />
+      </el-form-item>
       <el-form-item label="最小字节">
         <el-input
           v-model="filters.min_bytes"
@@ -429,6 +461,9 @@ onMounted(async () => {
           <template #default="{ row }">
             {{ row.proto === 6 ? tcpStateLabel(row.tcp_state) : "-" }}
           </template>
+        </vxe-column>
+        <vxe-column field="close_reason" title="结束原因" width="90">
+          <template #default="{ row }">{{ closeReasonLabel(row.close_reason) }}</template>
         </vxe-column>
         <vxe-column field="sender" title="Sender" min-width="150"  sortable />
         <vxe-column title="操作" width="90" fixed="right" align="center">
@@ -502,6 +537,17 @@ onMounted(async () => {
         </el-descriptions-item>
         <el-descriptions-item label="TCP 状态">
           {{ activeRow.proto === 6 ? tcpStateLabel(activeRow.tcp_state) : "-" }}
+        </el-descriptions-item>
+        <el-descriptions-item label="结束原因">{{ closeReasonLabel(activeRow.close_reason) }}</el-descriptions-item>
+        <el-descriptions-item label="Flow ID">{{ activeRow.flow_id || "-" }}</el-descriptions-item>
+        <el-descriptions-item label="识别来源">
+          {{ activeRow.app_source || "—" }} / {{ activeRow.domain_source || "—" }}
+        </el-descriptions-item>
+        <el-descriptions-item label="SNI / Host">
+          {{ activeRow.sni || "—" }} / {{ activeRow.host || "—" }}
+        </el-descriptions-item>
+        <el-descriptions-item label="TLS / VLAN">
+          {{ activeRow.tls_version ?? "—" }} / {{ activeRow.vlan ?? "—" }}
         </el-descriptions-item>
         <el-descriptions-item label="RTT / 客户端时延 / MSS">
           {{ formatMicros(activeRow.rtt_us) }} / {{ formatMicros(activeRow.clnt_us) }} /

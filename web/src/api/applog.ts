@@ -37,6 +37,12 @@ export interface AssetRow {
   out_bytes?: number;
   in_bps?: number;
   out_bps?: number;
+  in_bps_1s?: number;
+  out_bps_1s?: number;
+  in_bps_60s?: number;
+  out_bps_60s?: number;
+  rate_1s_valid?: number;
+  rate_60s_valid?: number;
   last_ts: string;
 }
 
@@ -122,7 +128,8 @@ export type TopDim =
   | "ifname"
   | "country"
   | "district"
-  | "isp";
+  | "isp"
+  | "vlan";
 export type TopSortField =
   | "bytes_total"
   | "bytes_in"
@@ -180,6 +187,14 @@ export interface SessionRow {
   app_name_zh?: string;
   app_category?: string;
   domain?: string;
+  flow_id?: string;
+  app_source?: string;
+  domain_source?: string;
+  sni?: string;
+  host?: string;
+  tls_version?: number;
+  vlan?: number;
+  close_reason?: string;
   pkts_c2s?: number;
   pkts_s2c?: number;
   bytes_c2s?: number;
@@ -213,6 +228,11 @@ export interface SessionsParams {
   peer?: string;
   domain?: string;
   ifname?: string;
+  flow_id?: string;
+  close_reason?: string;
+  app_source?: string;
+  domain_source?: string;
+  vlan?: number | string;
   app_id?: number | string;
   proto?: number | string;
   sport?: number | string;
@@ -278,6 +298,18 @@ export interface DnsRow {
   app_name?: string;
   app_category?: string;
   rcode?: number;
+  direction?: string;
+  dns_id?: number;
+  query_ts?: number;
+  elapsed_ms?: number;
+  status?: string;
+  answers_count?: number;
+  min_ttl?: number;
+  aaaa?: string;
+  cname?: string;
+  query_size?: number;
+  response_size?: number;
+  tc?: number;
   mac?: string;
   country?: string;
   province?: string;
@@ -297,6 +329,8 @@ export interface DnsParams {
   app_id?: number | string;
   qtype?: number | string;
   rcode?: number | string;
+  direction?: string;
+  status?: string;
   limit?: number;
   cursor?: string;
 }
@@ -321,8 +355,14 @@ export interface DNSBucketRow {
 export interface DNSUPstreamRow {
   peer: string;
   hits: number;
+  queries?: number;
+  responses?: number;
+  timeouts?: number;
+  noerror?: number;
   nxdomain: number;
   other: number;
+  p50_ms?: number;
+  p95_ms?: number;
   country?: string;
   province?: string;
   city?: string;
@@ -341,6 +381,19 @@ export interface DNSHealthResult {
   from: string;
   to: string;
   total: number;
+  queries?: number;
+  responses?: number;
+  timeouts?: number;
+  paired?: number;
+  pairing_rate?: number;
+  legacy?: boolean;
+  legacy_rows?: number;
+  noerror_rate?: number;
+  answer_rate?: number;
+  empty_answer?: number;
+  slow_count?: number;
+  p50_ms?: number;
+  p95_ms?: number;
   unique_qnames: number;
   devices: number;
   upstreams: number;
@@ -353,6 +406,7 @@ export interface DNSHealthResult {
   any: number;
   qtype_rows: DNSBucketRow[];
   rcode_rows: DNSBucketRow[];
+  status_rows: DNSBucketRow[];
   upstream_rows: DNSUPstreamRow[];
   failure_rows: DNSFailureRow[];
 }
@@ -498,6 +552,16 @@ export interface QualityDev {
   sampling?: Record<string, number>;
 }
 
+export interface FieldCoverageRow {
+  sender: string;
+  type: string;
+  field: string;
+  rows: number;
+  filled: number;
+  fill_rate: number;
+  declared: boolean;
+}
+
 export interface QualityResult {
   batches: number;
   records: number;
@@ -508,6 +572,7 @@ export interface QualityResult {
   last_batch_at?: string;
   devices: QualityDev[];
   recent_errors: QualityError[];
+  field_coverage: FieldCoverageRow[];
 }
 
 export const getQuality = (params: { from: string; to: string }) =>
@@ -603,6 +668,8 @@ export interface ExperienceRow {
   mss_avg: number;
   retrans_c2s: number;
   retrans_s2c: number;
+  retrans_flows?: number;
+  retrans_pkts?: number;
   retrans_rate: number;
   rtt_flows: number;
   rtt_missing: number;
@@ -620,6 +687,8 @@ export interface ExperienceResult {
   clnt_p95_us: number;
   mss_avg: number;
   retrans: number;
+  retrans_flows?: number;
+  retrans_pkts?: number;
   retrans_rate: number;
   rtt_flows: number;
   rows: ExperienceRow[];
@@ -748,6 +817,12 @@ export interface PeerStructureRow {
   devices: number;
   share: number;
   in_pct: number;
+  country?: string;
+  province?: string;
+  city?: string;
+  isp?: string;
+  geo_iso?: string;
+  geo_source?: string;
 }
 
 export interface PeerStructureResult {
@@ -807,6 +882,10 @@ export interface SessionStructureResult {
   pkts: number;
   duration_rows: StructureBucket[];
   size_rows: StructureBucket[];
+  close_rows: StructureBucket[];
+  tcp_flows: number;
+  close_known: number;
+  rst_flows: number;
   longest: SessionStructureRow[];
 }
 
@@ -893,15 +972,89 @@ export const getTrafficIntel = (params: { from: string; to: string; sender?: str
 
 export interface AnomalyItem {
   kind: string;
-  severity: "warn" | "info";
+  severity: "critical" | "warn" | "info";
   entity: string;
   metric: string;
   value: number;
+  denominator?: number;
+  window_seconds?: number;
   detail: string;
 }
 
 export const getAnomalies = (params: { from: string; to: string; sender?: string }) =>
   http.request<{ from: string; to: string; items: AnomalyItem[] }>("get", "/api/v1/anomalies", {
+    params: cleanParams(params)
+  });
+
+export interface TrafficJoinRow {
+  policy_id: number;
+  action: string;
+  flows: number;
+  matched: number;
+}
+
+export interface TrafficJoinResult {
+  from: string;
+  to: string;
+  total: number;
+  with_flow_id: number;
+  matched: number;
+  unmatched: number;
+  coverage: number;
+  rows: TrafficJoinRow[];
+}
+
+export const getTrafficJoin = (params: { from: string; to: string; sender?: string }) =>
+  http.request<TrafficJoinResult>("get", "/api/v1/traffic/join", {
+    params: cleanParams(params)
+  });
+
+export interface IdentificationSourceRow {
+  source: string;
+  flows: number;
+  bytes_total: number;
+  share: number;
+}
+
+export interface IdentificationUnknownRow {
+  key: string;
+  label: string;
+  flows: number;
+  bytes_total: number;
+}
+
+export interface IdentificationDeviceRow {
+  dev: string;
+  flows: number;
+  bytes_total: number;
+  app_covered: number;
+  domain_covered: number;
+  double_unknown: number;
+  app_rate: number;
+  domain_rate: number;
+}
+
+export interface IdentificationResult {
+  from: string;
+  to: string;
+  flows: number;
+  bytes_total: number;
+  app_covered: number;
+  domain_covered: number;
+  double_unknown: number;
+  legacy: number;
+  modern_flows: number;
+  app_rate: number;
+  domain_rate: number;
+  double_unknown_rate: number;
+  app_sources: IdentificationSourceRow[];
+  domain_sources: IdentificationSourceRow[];
+  unknown_top: IdentificationUnknownRow[];
+  devices: IdentificationDeviceRow[];
+}
+
+export const getIdentification = (params: { from: string; to: string; sender?: string; limit?: number }) =>
+  http.request<IdentificationResult>("get", "/api/v1/identification/coverage", {
     params: cleanParams(params)
   });
 

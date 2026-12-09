@@ -23,6 +23,12 @@ type PeerStructureRow struct {
 	Devices    int64   `json:"devices"`
 	Share      float64 `json:"share"`
 	InPct      float64 `json:"in_pct"`
+	Country    string  `json:"country,omitempty"`
+	Province   string  `json:"province,omitempty"`
+	City       string  `json:"city,omitempty"`
+	ISP        string  `json:"isp,omitempty"`
+	GeoISO     string  `json:"geo_iso,omitempty"`
+	GeoSource  string  `json:"geo_source,omitempty"`
 }
 
 // PeerStructure 是对端集中度、方向和流量总览。
@@ -71,17 +77,23 @@ func (s *Store) PeerStructure(ctx context.Context, f PeerStructureFilter) (PeerS
 		), r AS (
 			SELECT *, sum(bytes_total) OVER () AS total
 			FROM p
+		), g AS (
+			SELECT DISTINCT ON (peer) peer, country, province, city, isp, geo_iso, geo_source
+			FROM peer_geo ORDER BY peer, last_ts DESC
 		)
-		SELECT peer, bytes_in, bytes_out, bytes_total, flows, devices,
-			CASE WHEN total > 0 THEN bytes_total::float8 / total * 100 ELSE 0 END AS share,
-			CASE WHEN bytes_in + bytes_out > 0
-				THEN bytes_in::float8 / (bytes_in + bytes_out) * 100 ELSE 0 END AS in_pct,
+		SELECT r.peer, r.bytes_in, r.bytes_out, r.bytes_total, r.flows, r.devices,
+			CASE WHEN r.total > 0 THEN r.bytes_total::float8 / r.total * 100 ELSE 0 END AS share,
+			CASE WHEN r.bytes_in + r.bytes_out > 0
+				THEN r.bytes_in::float8 / (r.bytes_in + r.bytes_out) * 100 ELSE 0 END AS in_pct,
+			COALESCE(g.country,''), COALESCE(g.province,''), COALESCE(g.city,''),
+			COALESCE(g.isp,''), COALESCE(g.geo_iso,''), COALESCE(g.geo_source,''),
 			count(*) OVER (),
-			sum(bytes_total) OVER (),
-			sum(flows) OVER (),
-			sum(bytes_in) OVER (),
-			sum(bytes_out) OVER ()
-		FROM r ORDER BY bytes_total DESC, peer
+			sum(r.bytes_total) OVER (),
+			sum(r.flows) OVER (),
+			sum(r.bytes_in) OVER (),
+			sum(r.bytes_out) OVER ()
+		FROM r LEFT JOIN g USING (peer)
+		ORDER BY r.bytes_total DESC, r.peer
 		LIMIT $%d`, table, where, limitArg), append(args, f.Limit)...)
 	if err != nil {
 		return out, fmt.Errorf("对端流量结构: %w", err)
@@ -91,7 +103,8 @@ func (s *Store) PeerStructure(ctx context.Context, f PeerStructureFilter) (PeerS
 	for rows.Next() {
 		var r PeerStructureRow
 		if err := rows.Scan(&r.Peer, &r.BytesIn, &r.BytesOut, &r.BytesTotal,
-			&r.Flows, &r.Devices, &r.Share, &r.InPct, &out.Peers,
+			&r.Flows, &r.Devices, &r.Share, &r.InPct, &r.Country, &r.Province,
+			&r.City, &r.ISP, &r.GeoISO, &r.GeoSource, &out.Peers,
 			&out.TotalBytes, &out.TotalFlows, &globalIn, &globalOut); err != nil {
 			return out, err
 		}

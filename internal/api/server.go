@@ -43,8 +43,10 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/dns/intel", s.requireAuth(s.handleDNSIntel))
 	mux.HandleFunc("GET /api/v1/dns/health", s.requireAuth(s.handleDNSHealth))
 	mux.HandleFunc("GET /api/v1/dns/repeat", s.requireAuth(s.handleDNSRepeat))
+	mux.HandleFunc("GET /api/v1/identification/coverage", s.requireAuth(s.handleIdentification))
 	mux.HandleFunc("GET /api/v1/traffic", s.requireAuth(s.handleTraffic))
 	mux.HandleFunc("GET /api/v1/traffic/intel", s.requireAuth(s.handleTrafficIntel))
+	mux.HandleFunc("GET /api/v1/traffic/join", s.requireAuth(s.handleTrafficJoin))
 	mux.HandleFunc("GET /api/v1/devices", s.requireAuth(s.handleDevices))
 	mux.HandleFunc("GET /api/v1/devices/concurrency", s.requireAuth(s.handleDeviceConcurrency))
 	mux.HandleFunc("GET /api/v1/assets", s.requireAuth(s.handleAssets))
@@ -198,9 +200,14 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		Dev: qstr(r, "dev"), Peer: qstr(r, "peer"), Domain: qstr(r, "domain"),
 		AppID: qint64(r, "app_id", 0), Proto: qint(r, "proto", 0),
 		Sport: qint(r, "sport", 0), Dport: qint(r, "dport", 0),
-		IfName:   qstr(r, "ifname"),
-		MinBytes: qint64(r, "min_bytes", 0),
-		CursorTS: curTS, CursorID: curID, Limit: qint(r, "limit", 50),
+		IfName:       qstr(r, "ifname"),
+		FlowID:       qstr(r, "flow_id"),
+		CloseReason:  qstr(r, "close_reason"),
+		AppSource:    qstr(r, "app_source"),
+		DomainSource: qstr(r, "domain_source"),
+		VLAN:         qint(r, "vlan", 0),
+		MinBytes:     qint64(r, "min_bytes", 0),
+		CursorTS:     curTS, CursorID: curID, Limit: qint(r, "limit", 50),
 	}
 	out, err := s.st.Sessions(r.Context(), f)
 	if err != nil {
@@ -230,6 +237,7 @@ func (s *Server) handleDNS(w http.ResponseWriter, r *http.Request) {
 		From: from, To: to, Sender: qstr(r, "sender"), Dev: qstr(r, "dev"),
 		QName: qstr(r, "qname"), AppID: qint64(r, "app_id", 0),
 		QType: qint(r, "qtype", 0), RCode: qintPtr(r, "rcode"),
+		Direction: qstr(r, "direction"), Status: qstr(r, "status"),
 		CursorTS: curTS, CursorID: curID, Limit: qint(r, "limit", 50),
 	}
 	out, err := s.st.DNS(r.Context(), f)

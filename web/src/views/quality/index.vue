@@ -95,6 +95,33 @@ onMounted(load);
     </el-card>
 
     <el-card shadow="never" class="panel">
+      <template #header>
+        <div class="panel-head">
+          <span class="panel-title">字段可观测性</span>
+          <span class="panel-sub">声明来自 capabilities；NULL 表示旧数据/未采集，不是 0</span>
+        </div>
+      </template>
+      <vxe-table :data="data?.field_coverage ?? []" show-overflow size="small" max-height="420"
+          :sort-config="{ trigger: 'cell' }" empty-text="暂无字段覆盖数据">
+        <vxe-column field="sender" title="Sender" width="150" sortable />
+        <vxe-column field="type" title="类型" width="90" sortable />
+        <vxe-column field="field" title="字段" width="150" sortable />
+        <vxe-column field="rows" title="样本" width="100" align="right" sortable />
+        <vxe-column field="filled" title="有值" width="100" align="right" sortable />
+        <vxe-column field="fill_rate" title="填充率" width="110" align="right" sortable>
+          <template #default="{ row }">{{ ((row.fill_rate ?? 0) * 100).toFixed(1) }}%</template>
+        </vxe-column>
+        <vxe-column field="declared" title="capability" width="110" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.declared ? 'success' : 'info'" size="small">
+              {{ row.declared ? "已声明" : "未声明" }}
+            </el-tag>
+          </template>
+        </vxe-column>
+      </vxe-table>
+    </el-card>
+
+    <el-card shadow="never" class="panel">
       <template #header><span class="panel-title">最近死信（最多 20 条）</span></template>
       <vxe-table :data="data?.recent_errors ?? []" show-overflow size="small" max-height="240"
           :sort-config="{ trigger: 'cell' }" empty-text="没有死信，接入正常">
@@ -171,8 +198,20 @@ onMounted(load);
   border-radius: var(--rp-radius-card);
 }
 
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+
 .panel-title {
   font-size: 14px;
   font-weight: 600;
+}
+
+.panel-sub {
+  color: var(--app-text-secondary);
+  font-size: 12px;
 }
 </style>

@@ -85,6 +85,15 @@ export default {
       }
     },
     {
+      path: "/identification",
+      name: "Identification",
+      component: () => import("@/views/identification/index.vue"),
+      meta: {
+        title: "识别覆盖",
+        icon: "ep/compass"
+      }
+    },
+    {
       path: "/experience",
       name: "Experience",
       component: () => import("@/views/experience/index.vue"),

@@ -150,6 +150,9 @@ func (s *Store) topFlowDim(ctx context.Context, q TopQuery, col string) (TopResu
 		// 聚合时取第一段，避免同一国家被拆成多行。
 		colExpr = "split_part(country, E'\t', 1)"
 	}
+	if col == "vlan" {
+		colExpr = "vlan::text"
+	}
 	args := []any{q.From, q.To}
 	conds := []string{"ts>=$1", "ts<$2"}
 	if q.Sender != "" {
@@ -229,6 +232,8 @@ func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 		return s.topFlowDim(ctx, q, "district")
 	case "isp":
 		return s.topFlowDim(ctx, q, "isp")
+	case "vlan":
+		return s.topFlowDim(ctx, q, "vlan")
 	}
 	conf, ok := dimConfs[q.Dim]
 	if !ok {
@@ -465,12 +470,23 @@ func (s *Store) Overview(ctx context.Context, from, to time.Time, sender, dev st
 
 	dnsArgs := []any{from, to}
 	dnsExtra := ""
+	if sender != "" {
+		dnsArgs = append(dnsArgs, sender)
+		dnsExtra += fmt.Sprintf(" AND sender=$%d", len(dnsArgs))
+	}
 	if dev != "" {
 		dnsArgs = append(dnsArgs, dev)
-		dnsExtra = fmt.Sprintf(" AND dev=$%d", len(dnsArgs))
+		dnsExtra += fmt.Sprintf(" AND dev=$%d", len(dnsArgs))
 	}
+	// 新契约 query/response 各一行；旧数据 direction 为空，按旧 response 计数。
+	// 不能用 count(*) 直接把 query 算成查询次数。
+	hasNewExtra := strings.ReplaceAll(strings.ReplaceAll(dnsExtra, "sender", "d2.sender"), "dev", "d2.dev")
 	if err := s.pool.QueryRow(ctx,
-		fmt.Sprintf(`SELECT count(*) FROM dns_events WHERE ts>=$1 AND ts<$2%s`, dnsExtra),
+		fmt.Sprintf(`SELECT CASE WHEN EXISTS (
+				SELECT 1 FROM dns_events d2 WHERE d2.ts>=$1 AND d2.ts<$2%s AND d2.direction='query'
+			) THEN count(*) FILTER (WHERE direction='query')
+			ELSE count(*) FILTER (WHERE direction IS NULL) END
+			FROM dns_events WHERE ts>=$1 AND ts<$2%s`, hasNewExtra, dnsExtra),
 		dnsArgs...).Scan(&out.KPI.DNS); err != nil {
 		return out, fmt.Errorf("DNS 计数: %w", err)
 	}
@@ -566,60 +582,73 @@ func (s *Store) categoryRows(ctx context.Context, table, kind, keyCol string, fr
 // ---------------------------------------------------------------- 会话
 
 type SessionFilter struct {
-	From, To time.Time
-	Sender   string
-	Dev      string
-	Peer     string
-	Domain   string
-	AppID    int64
-	Proto    int
-	Sport    int
-	Dport    int
-	IfName   string
-	MinBytes int64
-	CursorTS time.Time
-	CursorID int64
-	Limit    int
+	From, To     time.Time
+	Sender       string
+	Dev          string
+	Peer         string
+	Domain       string
+	AppID        int64
+	Proto        int
+	Sport        int
+	Dport        int
+	IfName       string
+	FlowID       string
+	CloseReason  string
+	AppSource    string
+	DomainSource string
+	VLAN         int
+	MinBytes     int64
+	CursorTS     time.Time
+	CursorID     int64
+	Limit        int
 }
 
 type SessionRow struct {
-	ID          int64     `json:"id"`
-	TS          time.Time `json:"ts"`
-	EndTS       *int64    `json:"end_ts,omitempty"`
-	Dev         string    `json:"dev"`
-	Peer        string    `json:"peer"`
-	IPVer       *int      `json:"ipver,omitempty"`
-	Proto       *int      `json:"proto,omitempty"`
-	Sport       *int      `json:"sport,omitempty"`
-	Dport       *int      `json:"dport,omitempty"`
-	AppID       *int64    `json:"app_id,omitempty"`
-	AppName     string    `json:"app_name,omitempty"`
-	AppNameZh   string    `json:"app_name_zh,omitempty"`
-	AppCategory string    `json:"app_category,omitempty"`
-	Domain      string    `json:"domain,omitempty"`
-	PktsC2S     *int64    `json:"pkts_c2s,omitempty"`
-	PktsS2C     *int64    `json:"pkts_s2c,omitempty"`
-	BytesC2S    *int64    `json:"bytes_c2s,omitempty"`
-	BytesS2C    *int64    `json:"bytes_s2c,omitempty"`
-	BytesTotal  *int64    `json:"bytes_total,omitempty"`
-	DurMS       *int64    `json:"dur_ms,omitempty"`
-	FirstSeenMS *int64    `json:"first_seen_ms,omitempty"`
-	LastSeenMS  *int64    `json:"last_seen_ms,omitempty"`
-	TCPState    *int      `json:"tcp_state,omitempty"`
-	RTTUS       *int      `json:"rtt_us,omitempty"`
-	ClntUS      *int      `json:"clnt_us,omitempty"`
-	MSS         *int      `json:"mss,omitempty"`
-	RetransC2S  *int      `json:"retrans_c2s,omitempty"`
-	RetransS2C  *int      `json:"retrans_s2c,omitempty"`
-	IfName      string    `json:"ifname,omitempty"`
-	Mac         string    `json:"mac,omitempty"`
-	Country     string    `json:"country,omitempty"`
-	Province    string    `json:"province,omitempty"`
-	City        string    `json:"city,omitempty"`
-	District    string    `json:"district,omitempty"`
-	ISP         string    `json:"isp,omitempty"`
-	ASN         *int64    `json:"asn,omitempty"`
-	Sender      string    `json:"sender"`
+	ID           int64     `json:"id"`
+	TS           time.Time `json:"ts"`
+	EndTS        *int64    `json:"end_ts,omitempty"`
+	Dev          string    `json:"dev"`
+	Peer         string    `json:"peer"`
+	IPVer        *int      `json:"ipver,omitempty"`
+	Proto        *int      `json:"proto,omitempty"`
+	Sport        *int      `json:"sport,omitempty"`
+	Dport        *int      `json:"dport,omitempty"`
+	AppID        *int64    `json:"app_id,omitempty"`
+	AppName      string    `json:"app_name,omitempty"`
+	AppNameZh    string    `json:"app_name_zh,omitempty"`
+	AppCategory  string    `json:"app_category,omitempty"`
+	Domain       string    `json:"domain,omitempty"`
+	FlowID       string    `json:"flow_id,omitempty"`
+	AppSource    string    `json:"app_source,omitempty"`
+	DomainSource string    `json:"domain_source,omitempty"`
+	SNI          string    `json:"sni,omitempty"`
+	Host         string    `json:"host,omitempty"`
+	TLSVersion   *int      `json:"tls_version,omitempty"`
+	VLAN         *int      `json:"vlan,omitempty"`
+	CloseReason  string    `json:"close_reason,omitempty"`
+	PktsC2S      *int64    `json:"pkts_c2s,omitempty"`
+	PktsS2C      *int64    `json:"pkts_s2c,omitempty"`
+	BytesC2S     *int64    `json:"bytes_c2s,omitempty"`
+	BytesS2C     *int64    `json:"bytes_s2c,omitempty"`
+	BytesTotal   *int64    `json:"bytes_total,omitempty"`
+	DurMS        *int64    `json:"dur_ms,omitempty"`
+	FirstSeenMS  *int64    `json:"first_seen_ms,omitempty"`
+	LastSeenMS   *int64    `json:"last_seen_ms,omitempty"`
+	TCPState     *int      `json:"tcp_state,omitempty"`
+	RTTUS        *int      `json:"rtt_us,omitempty"`
+	ClntUS       *int      `json:"clnt_us,omitempty"`
+	MSS          *int      `json:"mss,omitempty"`
+	RetransC2S   *int      `json:"retrans_c2s,omitempty"`
+	RetransS2C   *int      `json:"retrans_s2c,omitempty"`
+	IfName       string    `json:"ifname,omitempty"`
+	Mac          string    `json:"mac,omitempty"`
+	Country      string    `json:"country,omitempty"`
+	Province     string    `json:"province,omitempty"`
+	City         string    `json:"city,omitempty"`
+	District     string    `json:"district,omitempty"`
+	ISP          string    `json:"isp,omitempty"`
+	ASN          *int64    `json:"asn,omitempty"`
+	Sender       string    `json:"sender"`
 }
 
 type SessionResult struct {
@@ -669,6 +698,21 @@ func (s *Store) Sessions(ctx context.Context, f SessionFilter) (SessionResult, e
 	if f.IfName != "" {
 		add("ifname=$%d", f.IfName)
 	}
+	if f.FlowID != "" {
+		add("flow_id=$%d", f.FlowID)
+	}
+	if f.CloseReason != "" {
+		add("close_reason=$%d", f.CloseReason)
+	}
+	if f.AppSource != "" {
+		add("app_source=$%d", f.AppSource)
+	}
+	if f.DomainSource != "" {
+		add("domain_source=$%d", f.DomainSource)
+	}
+	if f.VLAN > 0 {
+		add("vlan=$%d", f.VLAN)
+	}
 	if f.MinBytes > 0 {
 		add("bytes_total>=$%d", f.MinBytes)
 	}
@@ -679,7 +723,9 @@ func (s *Store) Sessions(ctx context.Context, f SessionFilter) (SessionResult, e
 	args = append(args, f.Limit+1)
 	sql := fmt.Sprintf(`SELECT id, ts, end_ts, dev, peer, ipver, proto, sport, dport, app_id,
 			COALESCE(app_name,''), COALESCE(app_name_zh,''), COALESCE(app_category,''),
-			COALESCE(domain,''), pkts_c2s, pkts_s2c, bytes_c2s, bytes_s2c,
+			COALESCE(domain,''), COALESCE(flow_id,''), COALESCE(app_source,''),
+			COALESCE(domain_source,''), COALESCE(sni,''), COALESCE(host,''), tls_version,
+			vlan, COALESCE(close_reason,''), pkts_c2s, pkts_s2c, bytes_c2s, bytes_s2c,
 			bytes_total, dur_ms, first_seen_ms, last_seen_ms, tcp_state, rtt_us, clnt_us, mss,
 			retrans_c2s, retrans_s2c, COALESCE(ifname,''), COALESCE(mac,''),
 			COALESCE(country,''), COALESCE(province,''), COALESCE(city,''), COALESCE(district,''), COALESCE(isp,''), asn, sender
@@ -695,7 +741,8 @@ func (s *Store) Sessions(ctx context.Context, f SessionFilter) (SessionResult, e
 		var r SessionRow
 		if err := rows.Scan(&r.ID, &r.TS, &r.EndTS, &r.Dev, &r.Peer, &r.IPVer, &r.Proto,
 			&r.Sport, &r.Dport, &r.AppID, &r.AppName, &r.AppNameZh, &r.AppCategory, &r.Domain,
-			&r.PktsC2S, &r.PktsS2C, &r.BytesC2S, &r.BytesS2C, &r.BytesTotal, &r.DurMS,
+			&r.FlowID, &r.AppSource, &r.DomainSource, &r.SNI, &r.Host, &r.TLSVersion, &r.VLAN,
+			&r.CloseReason, &r.PktsC2S, &r.PktsS2C, &r.BytesC2S, &r.BytesS2C, &r.BytesTotal, &r.DurMS,
 			&r.FirstSeenMS, &r.LastSeenMS, &r.TCPState, &r.RTTUS, &r.ClntUS, &r.MSS,
 			&r.RetransC2S, &r.RetransS2C, &r.IfName, &r.Mac, &r.Country, &r.Province,
 			&r.City, &r.District, &r.ISP, &r.ASN, &r.Sender); err != nil {
@@ -716,38 +763,52 @@ func (s *Store) Sessions(ctx context.Context, f SessionFilter) (SessionResult, e
 // ---------------------------------------------------------------- DNS / 策略
 
 type DNSFilter struct {
-	From, To time.Time
-	Sender   string
-	Dev      string
-	QName    string
-	AppID    int64
-	QType    int
-	RCode    *int
-	CursorTS time.Time
-	CursorID int64
-	Limit    int
+	From, To  time.Time
+	Sender    string
+	Dev       string
+	QName     string
+	AppID     int64
+	QType     int
+	RCode     *int
+	Direction string
+	Status    string
+	CursorTS  time.Time
+	CursorID  int64
+	Limit     int
 }
 
 type DNSRow struct {
-	ID          int64     `json:"id"`
-	TS          time.Time `json:"ts"`
-	Dev         string    `json:"dev"`
-	Peer        string    `json:"peer"`
-	QName       string    `json:"qname"`
-	QType       *int      `json:"qtype,omitempty"`
-	A           string    `json:"a,omitempty"`
-	AppID       *int64    `json:"app_id,omitempty"`
-	AppName     string    `json:"app_name,omitempty"`
-	AppCategory string    `json:"app_category,omitempty"`
-	RCode       *int      `json:"rcode,omitempty"`
-	Mac         string    `json:"mac,omitempty"`
-	Country     string    `json:"country,omitempty"`
-	Province    string    `json:"province,omitempty"`
-	City        string    `json:"city,omitempty"`
-	District    string    `json:"district,omitempty"`
-	ISP         string    `json:"isp,omitempty"`
-	ASN         *int64    `json:"asn,omitempty"`
-	Sender      string    `json:"sender"`
+	ID           int64     `json:"id"`
+	TS           time.Time `json:"ts"`
+	Dev          string    `json:"dev"`
+	Peer         string    `json:"peer"`
+	QName        string    `json:"qname"`
+	QType        *int      `json:"qtype,omitempty"`
+	A            string    `json:"a,omitempty"`
+	AppID        *int64    `json:"app_id,omitempty"`
+	AppName      string    `json:"app_name,omitempty"`
+	AppCategory  string    `json:"app_category,omitempty"`
+	RCode        *int      `json:"rcode,omitempty"`
+	Direction    string    `json:"direction,omitempty"`
+	DNSID        *int      `json:"dns_id,omitempty"`
+	QueryTS      *int64    `json:"query_ts,omitempty"`
+	ElapsedMS    *int      `json:"elapsed_ms,omitempty"`
+	Status       string    `json:"status,omitempty"`
+	AnswersCount *int      `json:"answers_count,omitempty"`
+	MinTTL       *int      `json:"min_ttl,omitempty"`
+	AAAA         string    `json:"aaaa,omitempty"`
+	CNAME        string    `json:"cname,omitempty"`
+	QuerySize    *int      `json:"query_size,omitempty"`
+	ResponseSize *int      `json:"response_size,omitempty"`
+	TC           *int      `json:"tc,omitempty"`
+	Mac          string    `json:"mac,omitempty"`
+	Country      string    `json:"country,omitempty"`
+	Province     string    `json:"province,omitempty"`
+	City         string    `json:"city,omitempty"`
+	District     string    `json:"district,omitempty"`
+	ISP          string    `json:"isp,omitempty"`
+	ASN          *int64    `json:"asn,omitempty"`
+	Sender       string    `json:"sender"`
 }
 
 type DNSResult struct {
@@ -787,13 +848,21 @@ func (s *Store) DNS(ctx context.Context, f DNSFilter) (DNSResult, error) {
 	if f.RCode != nil {
 		add("rcode=$%d", *f.RCode)
 	}
+	if f.Direction != "" {
+		add("direction=$%d", f.Direction)
+	}
+	if f.Status != "" {
+		add("status=$%d", f.Status)
+	}
 	if !f.CursorTS.IsZero() && f.CursorID > 0 {
 		args = append(args, f.CursorTS, f.CursorID)
 		conds = append(conds, fmt.Sprintf("(ts,id)<($%d,$%d)", len(args)-1, len(args)))
 	}
 	args = append(args, f.Limit+1)
 	sql := fmt.Sprintf(`SELECT id, ts, dev, COALESCE(peer,''), qname, qtype, COALESCE(a,''), app_id,
-			COALESCE(app_name,''), COALESCE(app_category,''), rcode, COALESCE(mac,''),
+			COALESCE(app_name,''), COALESCE(app_category,''), rcode, COALESCE(direction,''), dns_id,
+			query_ts, elapsed_ms, COALESCE(status,''), answers_count, min_ttl, COALESCE(aaaa,''),
+			COALESCE(cname,''), query_size, response_size, tc, COALESCE(mac,''),
 			COALESCE(country,''), COALESCE(province,''), COALESCE(city,''), COALESCE(district,''), COALESCE(isp,''), asn, sender
 		FROM dns_events WHERE %s ORDER BY ts DESC, id DESC LIMIT $%d`,
 		strings.Join(conds, " AND "), len(args))
@@ -806,7 +875,9 @@ func (s *Store) DNS(ctx context.Context, f DNSFilter) (DNSResult, error) {
 	for rows.Next() {
 		var r DNSRow
 		if err := rows.Scan(&r.ID, &r.TS, &r.Dev, &r.Peer, &r.QName, &r.QType, &r.A,
-			&r.AppID, &r.AppName, &r.AppCategory, &r.RCode, &r.Mac, &r.Country,
+			&r.AppID, &r.AppName, &r.AppCategory, &r.RCode, &r.Direction, &r.DNSID,
+			&r.QueryTS, &r.ElapsedMS, &r.Status, &r.AnswersCount, &r.MinTTL, &r.AAAA,
+			&r.CNAME, &r.QuerySize, &r.ResponseSize, &r.TC, &r.Mac, &r.Country,
 			&r.Province, &r.City, &r.District, &r.ISP, &r.ASN, &r.Sender); err != nil {
 			return res, err
 		}
@@ -1039,15 +1110,16 @@ func (s *Store) Devices(ctx context.Context) ([]DeviceRow, error) {
 }
 
 type Quality struct {
-	Batches      int64          `json:"batches"`
-	Records      int64          `json:"records"`
-	Accepted     int64          `json:"accepted"`
-	Duplicates   int64          `json:"duplicates"`
-	Rejected     int64          `json:"rejected"`
-	Expired      int64          `json:"expired"`
-	LastBatchAt  *time.Time     `json:"last_batch_at,omitempty"`
-	Devices      []QualityDev   `json:"devices"`
-	RecentErrors []QualityError `json:"recent_errors"`
+	Batches       int64              `json:"batches"`
+	Records       int64              `json:"records"`
+	Accepted      int64              `json:"accepted"`
+	Duplicates    int64              `json:"duplicates"`
+	Rejected      int64              `json:"rejected"`
+	Expired       int64              `json:"expired"`
+	LastBatchAt   *time.Time         `json:"last_batch_at,omitempty"`
+	Devices       []QualityDev       `json:"devices"`
+	RecentErrors  []QualityError     `json:"recent_errors"`
+	FieldCoverage []FieldCoverageRow `json:"field_coverage"`
 }
 
 // QualityError 是 ingest 死信，用于数据质量页定位坏记录。
@@ -1069,7 +1141,7 @@ type QualityDev struct {
 }
 
 func (s *Store) Quality(ctx context.Context, from, to time.Time) (Quality, error) {
-	q := Quality{Devices: []QualityDev{}, RecentErrors: []QualityError{}}
+	q := Quality{Devices: []QualityDev{}, RecentErrors: []QualityError{}, FieldCoverage: []FieldCoverageRow{}}
 	err := s.pool.QueryRow(ctx, `SELECT count(*), COALESCE(sum(records_total),0),
 			COALESCE(sum(accepted),0), COALESCE(sum(duplicates),0), COALESCE(sum(rejected),0),
 			COALESCE(sum(expired),0), max(received_at)
@@ -1103,6 +1175,10 @@ func (s *Store) Quality(ctx context.Context, from, to time.Time) (Quality, error
 	if err := rows.Err(); err != nil {
 		return q, err
 	}
+	q.FieldCoverage, err = s.FieldCoverage(ctx, from, to)
+	if err != nil {
+		return q, err
+	}
 	erows, err := s.pool.Query(ctx, `SELECT id, received_at, COALESCE(sender,''), COALESCE(type,''),
 			seq, reason FROM ingest_errors WHERE received_at>=$1 AND received_at<$2
 		ORDER BY id DESC LIMIT 20`, from, to)
@@ -1122,23 +1198,29 @@ func (s *Store) Quality(ctx context.Context, from, to time.Time) (Quality, error
 
 // AssetRow 是 ip 快照里最新的设备资产状态。
 type AssetRow struct {
-	Sender      string    `json:"sender"`
-	Dev         string    `json:"dev"`
-	Hostname    string    `json:"hostname,omitempty"`
-	Mac         string    `json:"mac,omitempty"`
-	Bridge      string    `json:"bridge,omitempty"`
-	Vendor      string    `json:"vendor,omitempty"`
-	VLAN        *int      `json:"vlan,omitempty"`
-	IPVer       *int      `json:"ipver,omitempty"`
-	InBlacklist *int      `json:"inblacklist,omitempty"`
-	OnlineMs    *int64    `json:"online_ms,omitempty"`
-	Live        *int      `json:"live,omitempty"`
-	Conns       *int64    `json:"conns,omitempty"`
-	InBytes     *int64    `json:"in_bytes,omitempty"`
-	OutBytes    *int64    `json:"out_bytes,omitempty"`
-	InBps       *int64    `json:"in_bps,omitempty"`
-	OutBps      *int64    `json:"out_bps,omitempty"`
-	LastTS      time.Time `json:"last_ts"`
+	Sender       string    `json:"sender"`
+	Dev          string    `json:"dev"`
+	Hostname     string    `json:"hostname,omitempty"`
+	Mac          string    `json:"mac,omitempty"`
+	Bridge       string    `json:"bridge,omitempty"`
+	Vendor       string    `json:"vendor,omitempty"`
+	VLAN         *int      `json:"vlan,omitempty"`
+	IPVer        *int      `json:"ipver,omitempty"`
+	InBlacklist  *int      `json:"inblacklist,omitempty"`
+	OnlineMs     *int64    `json:"online_ms,omitempty"`
+	Live         *int      `json:"live,omitempty"`
+	Conns        *int64    `json:"conns,omitempty"`
+	InBytes      *int64    `json:"in_bytes,omitempty"`
+	OutBytes     *int64    `json:"out_bytes,omitempty"`
+	InBps        *int64    `json:"in_bps,omitempty"`
+	OutBps       *int64    `json:"out_bps,omitempty"`
+	InBps1s      *int64    `json:"in_bps_1s,omitempty"`
+	OutBps1s     *int64    `json:"out_bps_1s,omitempty"`
+	InBps60s     *int64    `json:"in_bps_60s,omitempty"`
+	OutBps60s    *int64    `json:"out_bps_60s,omitempty"`
+	Rate1sValid  *int      `json:"rate_1s_valid,omitempty"`
+	Rate60sValid *int      `json:"rate_60s_valid,omitempty"`
+	LastTS       time.Time `json:"last_ts"`
 }
 
 // Assets 返回设备资产列表；search 匹配 IP/主机名/MAC。
@@ -1160,7 +1242,8 @@ func (s *Store) Assets(ctx context.Context, sender, search string, limit int) ([
 	args = append(args, limit)
 	sql := `SELECT sender, dev, COALESCE(hostname,''), COALESCE(mac,''), COALESCE(bridge,''),
 			COALESCE(vendor,''), vlan, ipver, inblacklist, online_ms, live, conns,
-			in_bytes, out_bytes, in_bps, out_bps, last_ts
+			in_bytes, out_bytes, in_bps, out_bps, in_bps_1s, out_bps_1s,
+			in_bps_60s, out_bps_60s, rate_1s_valid, rate_60s_valid, last_ts
 		FROM device_assets WHERE ` + strings.Join(conds, " AND ") +
 		fmt.Sprintf(" ORDER BY last_ts DESC LIMIT $%d", len(args))
 	rows, err := s.pool.Query(ctx, sql, args...)
@@ -1173,7 +1256,9 @@ func (s *Store) Assets(ctx context.Context, sender, search string, limit int) ([
 		var a AssetRow
 		if err := rows.Scan(&a.Sender, &a.Dev, &a.Hostname, &a.Mac, &a.Bridge, &a.Vendor,
 			&a.VLAN, &a.IPVer, &a.InBlacklist, &a.OnlineMs, &a.Live, &a.Conns,
-			&a.InBytes, &a.OutBytes, &a.InBps, &a.OutBps, &a.LastTS); err != nil {
+			&a.InBytes, &a.OutBytes, &a.InBps, &a.OutBps,
+			&a.InBps1s, &a.OutBps1s, &a.InBps60s, &a.OutBps60s,
+			&a.Rate1sValid, &a.Rate60sValid, &a.LastTS); err != nil {
 			return nil, err
 		}
 		out = append(out, a)

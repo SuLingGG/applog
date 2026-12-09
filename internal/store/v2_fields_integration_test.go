@@ -1,0 +1,100 @@
+package store
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/suling/applog/internal/model"
+)
+
+func TestIntegrationV2Fields(t *testing.T) {
+	st := testStore(t)
+	defer st.Close()
+	ctx := context.Background()
+	ts := fixtureReceived
+	env := func(kind string, seq int64) model.Envelope {
+		return model.Envelope{V: 1, T: kind, Seq: seq, TS: ts.Unix(), Sender: "s-v2", Boot: 7}
+	}
+	flowID := "0123456789abcdef"
+	bytes, pkts := int64(2048), int64(20)
+	rtt, mss, retrans, tls, vlan := 12000, 1460, 1, 772, 100
+	recs := []*model.Record{}
+	fenv := env("flow", 1)
+	recs = append(recs, &model.Record{Envelope: fenv, Kind: model.TypeFlow, Flow: &model.Flow{
+		Envelope: fenv, Dev: "10.0.0.8", Peer: "1.1.1.1", Proto: model.IntPtr(6),
+		AppNameZh: "v2-app", Domain: "v2.example", FlowID: flowID,
+		AppSource: "sni", DomainSource: "sni", SNI: "v2.example", Host: "v2.example",
+		TLSVersion: &tls, VLAN: &vlan, CloseReason: "rst",
+		BytesC2S: &bytes, BytesS2C: &bytes, BytesTotal: &bytes,
+		PktsC2S: &pkts, PktsS2C: &pkts, RTTUs: &rtt, MSS: &mss, RetransC2S: &retrans,
+	}})
+	denv := env("dns", 2)
+	dnsID, queryTS, elapsed, answers, ttl, tc := 42, ts.UnixMilli(), 7, 2, 30, 1
+	recs = append(recs, &model.Record{Envelope: denv, Kind: model.TypeDNS, DNS: &model.DNS{
+		Envelope: denv, Dev: "10.0.0.8", Peer: "1.1.1.1", QName: "v2.example",
+		QType: model.IntPtr(1), A: "1.1.1.1", RCode: model.IntPtr(0),
+		Direction: "query", DNSID: &dnsID, QueryTS: &queryTS, Status: "pending",
+	}})
+	renv := env("dns", 3)
+	recs = append(recs, &model.Record{Envelope: renv, Kind: model.TypeDNS, DNS: &model.DNS{
+		Envelope: renv, Dev: "10.0.0.8", Peer: "1.1.1.1", QName: "v2.example",
+		QType: model.IntPtr(1), A: "1.1.1.1", RCode: model.IntPtr(0),
+		Direction: "response", DNSID: &dnsID, QueryTS: &queryTS, ElapsedMS: &elapsed,
+		Status: "ok", AnswersCount: &answers, MinTTL: &ttl, TC: &tc,
+	}})
+	ienv := env("ip", 4)
+	one, zero := 1, 0
+	recs = append(recs, &model.Record{Envelope: ienv, Kind: model.TypeIP, IP: &model.IP{
+		Envelope: ienv, Dev: "10.0.0.8", Conns: model.Int64Ptr(2),
+		InBps1s: model.Int64Ptr(800), OutBps1s: model.Int64Ptr(400),
+		InBps60s: model.Int64Ptr(700), OutBps60s: model.Int64Ptr(300),
+		Rate1sValid: &one, Rate60sValid: &zero,
+	}})
+	penv := env("peer", 5)
+	recs = append(recs, &model.Record{Envelope: penv, Kind: model.TypePeer, Peer: &model.Peer{
+		Envelope: penv, Dev: "10.0.0.8", Peer: "1.1.1.1", Flows: model.Int64Ptr(1),
+		Country: "美国", ISP: "Example", GeoISO: "US", GeoSource: "qqwry.dat",
+	}})
+	tenv := env("traffic", 6)
+	hit := ts.Unix()
+	policy := 9
+	recs = append(recs, &model.Record{Envelope: tenv, Kind: model.TypeTraffic, Traffic: &model.Traffic{
+		Envelope: tenv, Dev: "10.0.0.8", Dst: "1.1.1.1", Proto: model.IntPtr(6),
+		FlowID: flowID, Phase: "hit", HitTS: &hit, PolicyID: &policy, Action: "deny", Kind: "deny",
+		BytesC2S: &bytes, BytesS2C: &bytes,
+	}})
+
+	if _, err := st.Ingest(ctx, recs, nil, BatchMeta{ReceivedAt: ts}); err != nil {
+		t.Fatal(err)
+	}
+	from, to := ts.Add(-time.Hour), ts.Add(time.Hour)
+	sess, err := st.Sessions(ctx, SessionFilter{From: from, To: to, FlowID: flowID})
+	if err != nil || len(sess.Rows) != 1 {
+		t.Fatalf("flow_id 会话过滤失败: %+v %v", sess, err)
+	}
+	if sess.Rows[0].CloseReason != "rst" || sess.Rows[0].AppSource != "sni" || sess.Rows[0].VLAN == nil {
+		t.Fatalf("flow v2 字段未回传: %+v", sess.Rows[0])
+	}
+	dns, err := st.DNSHealth(ctx, DNSAnalyticsFilter{From: from, To: to})
+	if err != nil || dns.Queries != 1 || dns.Responses != 1 || dns.P95MS == 0 {
+		t.Fatalf("DNS v2 健康口径失败: %+v %v", dns, err)
+	}
+	id, err := st.Identification(ctx, IdentificationFilter{From: from, To: to})
+	if err != nil || id.AppCovered != 1 || id.DomainCovered != 1 || id.AppSources[0].Source != "sni" {
+		t.Fatalf("识别覆盖失败: %+v %v", id, err)
+	}
+	join, err := st.TrafficJoin(ctx, TrafficJoinFilter{From: from, To: to})
+	if err != nil || join.WithID != 1 || join.Matched != 1 {
+		t.Fatalf("traffic/flow join 失败: %+v %v", join, err)
+	}
+	ss, err := st.SessionStructure(ctx, SessionStructureFilter{From: from, To: to, Limit: 10})
+	if err != nil || ss.RSTFlows != 1 || ss.CloseKnown != 1 {
+		t.Fatalf("结束原因失败: %+v %v", ss, err)
+	}
+	cov, err := st.FieldCoverage(ctx, from, to)
+	if err != nil || len(cov) == 0 {
+		t.Fatalf("字段覆盖失败: %v %v", len(cov), err)
+	}
+	_ = ctx
+}

@@ -49,6 +49,10 @@ type SessionStructure struct {
 	Pkts         int64                 `json:"pkts"`
 	DurationRows []StructureBucket     `json:"duration_rows"`
 	SizeRows     []StructureBucket     `json:"size_rows"`
+	CloseRows    []StructureBucket     `json:"close_rows"`
+	TCPFlows     int64                 `json:"tcp_flows"`
+	CloseKnown   int64                 `json:"close_known"`
+	RSTFlows     int64                 `json:"rst_flows"`
 	Longest      []SessionStructureRow `json:"longest"`
 }
 
@@ -59,7 +63,7 @@ func (s *Store) SessionStructure(ctx context.Context, f SessionStructureFilter) 
 	}
 	out := SessionStructure{From: f.From, To: f.To,
 		DurationRows: []StructureBucket{}, SizeRows: []StructureBucket{},
-		Longest: []SessionStructureRow{}}
+		CloseRows: []StructureBucket{}, Longest: []SessionStructureRow{}}
 	args := []any{f.From, f.To}
 	where := "ts>=$1 AND ts<$2"
 	if f.Sender != "" {
@@ -157,6 +161,40 @@ func (s *Store) SessionStructure(ctx context.Context, f SessionStructureFilter) 
 	}
 	sizeRows.Close()
 
+	rowsClose, err := s.pool.Query(ctx, `
+		SELECT COALESCE(NULLIF(close_reason,''),'unknown'), count(*), COALESCE(sum(bytes_total),0)
+		FROM flow_events WHERE `+where+` AND proto=6
+		GROUP BY 1 ORDER BY 2 DESC, 1`, args...)
+	if err != nil {
+		return out, fmt.Errorf("会话结束原因: %w", err)
+	}
+	for rowsClose.Next() {
+		var b StructureBucket
+		if err := rowsClose.Scan(&b.Key, &b.Flows, &b.Bytes); err != nil {
+			rowsClose.Close()
+			return out, err
+		}
+		b.Label = closeLabel(b.Key)
+		out.CloseRows = append(out.CloseRows, b)
+		out.TCPFlows += b.Flows
+		if b.Key != "unknown" {
+			out.CloseKnown += b.Flows
+		}
+		if b.Key == "rst" {
+			out.RSTFlows = b.Flows
+		}
+	}
+	if err := rowsClose.Err(); err != nil {
+		rowsClose.Close()
+		return out, err
+	}
+	rowsClose.Close()
+	for i := range out.CloseRows {
+		if out.TCPFlows > 0 {
+			out.CloseRows[i].Pct = float64(out.CloseRows[i].Flows) / float64(out.TCPFlows) * 100
+		}
+	}
+
 	largs := append(args, f.Limit)
 	rows, err := s.pool.Query(ctx, fmt.Sprintf(`
 		SELECT ts, dev, peer, COALESCE(ifname,''), dur_ms, bytes_total, COALESCE(app_name,''), COALESCE(domain,'')
@@ -210,5 +248,18 @@ func sizeLabel(key string) string {
 		return "100KB–1MB"
 	default:
 		return ">1MB"
+	}
+}
+
+func closeLabel(key string) string {
+	switch key {
+	case "fin":
+		return "FIN"
+	case "rst":
+		return "RST"
+	case "idle":
+		return "idle"
+	default:
+		return "旧数据/未知"
 	}
 }

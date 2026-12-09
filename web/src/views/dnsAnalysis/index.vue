@@ -45,12 +45,33 @@ const rcodeLabels: Record<string, string> = {
   "5": "REFUSED"
 };
 
+const statusLabels: Record<string, string> = {
+  pending: "等待应答",
+  ok: "成功",
+  nxdomain: "NXDOMAIN",
+  servfail: "SERVFAIL",
+  refused: "REFUSED",
+  notimp: "NOTIMP",
+  timeout: "超时",
+  other: "其他"
+};
+
 function qtypeLabel(key?: string): string {
   return qtypeLabels[key ?? ""] ?? (key || "-");
 }
 
 function rcodeLabel(key?: string): string {
   return rcodeLabels[key ?? ""] ?? (key || "-");
+}
+
+function statusLabel(key?: string): string {
+  return statusLabels[key ?? ""] ?? (key || "-");
+}
+
+function ms(value?: number): string {
+  if (value === undefined || value === null) return "—";
+  if (value >= 1000) return `${(value / 1000).toFixed(2)} s`;
+  return `${Math.round(value)} ms`;
 }
 
 function pct(value: number, total: number): string {
@@ -70,37 +91,39 @@ function region(row: { country?: string; province?: string; city?: string }): st
 const healthInsights = computed<InsightItem[]>(() => {
   const h = health.value;
   if (!h) return [];
-  const success = h.total ? (h.noerror / h.total) * 100 : 0;
-  const nxRate = h.total ? (h.nxdomain / h.total) * 100 : 0;
-  const top = h.upstream_rows[0];
+  const queries = h.queries ?? h.total;
+  const responses = h.responses ?? h.total;
+  const timeouts = h.timeouts ?? 0;
+  const noerrorRate = h.noerror_rate !== undefined ? h.noerror_rate * 100 : 0;
+  const answerRate = h.answer_rate !== undefined ? h.answer_rate * 100 : 0;
+  const pairing = h.pairing_rate !== undefined ? h.pairing_rate * 100 : 0;
   return [
     {
-      label: "查询总量",
-      value: formatNumber(h.total),
-      hint: `${formatNumber(h.unique_qnames)} 个域名 · ${formatNumber(h.devices)} 台设备`,
+      label: "查询数",
+      value: formatNumber(queries),
+      hint: `${formatNumber(responses)} 应答 · ${formatNumber(h.unique_qnames)} 域名`,
       color: "var(--rp-c1)"
     },
     {
-      label: "解析成功率",
-      value: `${success.toFixed(1)}%`,
-      hint: `${formatNumber(h.noerror)} NOERROR · ${formatNumber(h.total - h.noerror)} 异常`,
-      color: success >= 99 ? "var(--rp-foam)" : "var(--rp-gold)",
+      label: "应答率",
+      value: `${pairing.toFixed(1)}%`,
+      hint: `${formatNumber(h.paired ?? responses)} 已配对 · ${formatNumber(timeouts)} 超时`,
+      color: pairing >= 99 ? "var(--rp-foam)" : "var(--rp-gold)"
     },
     {
-      label: "NXDOMAIN",
-      value: formatNumber(h.nxdomain),
-      hint: `占查询 ${nxRate.toFixed(1)}% · SERVFAIL ${formatNumber(h.servfail)}`,
-      color: "var(--rp-c3)",
+      label: "NOERROR / 有答案",
+      value: `${noerrorRate.toFixed(1)}% / ${answerRate.toFixed(1)}%`,
+      hint: `空应答 ${formatNumber(h.empty_answer ?? 0)} 条`,
+      color: noerrorRate >= 95 ? "var(--rp-foam)" : "var(--rp-gold)"
     },
     {
-      label: "上游 DNS",
-      value: formatNumber(h.upstreams),
-      hint: top ? `${top.peer} 最多 · ${formatNumber(top.hits)} 次` : "暂无数据",
-      color: "var(--rp-c2)"
+      label: "P95 解析延迟",
+      value: ms(h.p95_ms),
+      hint: `P50 ${ms(h.p50_ms)} · 慢解析 ${formatNumber(h.slow_count ?? 0)} 条`,
+      color: (h.p95_ms ?? 0) > 1000 ? "var(--rp-gold)" : "var(--rp-c2)"
     }
   ];
 });
-
 const repeatInsights = computed<InsightItem[]>(() => {
   const r = repeat.value;
   if (!r) return [];
@@ -192,14 +215,24 @@ onMounted(async () => {
       :closable="false"
       show-icon
       class="caveat"
-      title="当前 DNS 日志可分析范围"
-      description="日志有应答码、查询类型、上游服务器和应答地址，没有查询开始时间、应答 TTL 或 cache_hit 字段，因此本页不展示“DNS 延迟”和“缓存命中率”。重复解析按同设备 + 域名 + 类型在 60s 内再次查询估算，是缓存未命中/重试的候选信号。"
+      title="DNS 口径"
+      description="新契约 query / response 各一条：查询数只统计 direction=query，应答/失败率只统计 direction=response；timeout 的 elapsed_ms=3000 是合成值，不进入延迟分位数。direction 为空的历史行按旧 response 兼容展示，不能参与 query 口径。重复解析仍是 60 秒内同设备、同域名、同类型的再次 query，是缓存未命中/重试候选，不是 cache_hit。"
+    />
+
+    <el-alert
+      v-if="health?.legacy_rows"
+      type="warning"
+      :closable="false"
+      show-icon
+      class="caveat"
+      title="存在旧 DNS 数据"
+      :description="`窗口内有 ${formatNumber(health.legacy_rows)} 条缺少 direction 的历史记录，未混入 query/response 比率；如需完整历史对比，请从字段上线时间开始看。`"
     />
 
     <section class="analysis-section">
       <div class="section-head">
         <h3>解析健康</h3>
-        <span>按当前时间窗口聚合全部 DNS 应答，而不是只看当前页</span>
+        <span>按当前时间窗口聚合新 direction 数据；旧数据在下方标记，不混入比率</span>
       </div>
       <PageInsight :items="healthInsights" />
       <div class="analysis-grid">
@@ -221,7 +254,7 @@ onMounted(async () => {
                 <template #default="{ row }">{{ formatNumber(row.hits) }}</template>
               </vxe-column>
               <vxe-column title="占比" width="100" align="right">
-                <template #default="{ row }">{{ pct(row.hits, health?.total ?? 0) }}</template>
+                <template #default="{ row }">{{ pct(row.hits, health?.responses ?? health?.total ?? 0) }}</template>
               </vxe-column>
             </vxe-table>
           </div>
@@ -245,7 +278,31 @@ onMounted(async () => {
                 <template #default="{ row }">{{ formatNumber(row.hits) }}</template>
               </vxe-column>
               <vxe-column title="占比" width="100" align="right">
-                <template #default="{ row }">{{ pct(row.hits, health?.total ?? 0) }}</template>
+                <template #default="{ row }">{{ pct(row.hits, health?.queries ?? health?.total ?? 0) }}</template>
+              </vxe-column>
+            </vxe-table>
+          </div>
+        </el-card>
+
+        <el-card shadow="never" class="panel">
+          <template #header>状态分布</template>
+          <div class="table-fill">
+            <vxe-table
+              :data="health?.status_rows ?? []"
+              :loading="loading"
+              height="100%"
+              size="small"
+              show-overflow
+              empty-text="暂无状态数据"
+            >
+              <vxe-column field="key" title="状态" min-width="150">
+                <template #default="{ row }">{{ statusLabel(row.key) }}</template>
+              </vxe-column>
+              <vxe-column field="hits" title="次数" width="100" align="right">
+                <template #default="{ row }">{{ formatNumber(row.hits) }}</template>
+              </vxe-column>
+              <vxe-column title="占比" width="100" align="right">
+                <template #default="{ row }">{{ pct(row.hits, health?.responses ?? 0) }}</template>
               </vxe-column>
             </vxe-table>
           </div>
@@ -265,6 +322,15 @@ onMounted(async () => {
               <vxe-column field="peer" title="DNS 服务器" width="180" />
               <vxe-column field="hits" title="查询" width="70" align="right">
                 <template #default="{ row }">{{ formatNumber(row.hits) }}</template>
+              </vxe-column>
+              <vxe-column field="responses" title="应答" width="70" align="right">
+                <template #default="{ row }">{{ formatNumber(row.responses) }}</template>
+              </vxe-column>
+              <vxe-column field="timeouts" title="超时" width="70" align="right">
+                <template #default="{ row }">{{ formatNumber(row.timeouts) }}</template>
+              </vxe-column>
+              <vxe-column field="p95_ms" title="P95" width="90" align="right">
+                <template #default="{ row }">{{ ms(row.p95_ms) }}</template>
               </vxe-column>
               <vxe-column field="nxdomain" title="NX" width="60" align="right" />
               <vxe-column field="other" title="异常" width="60" align="right" />

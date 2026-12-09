@@ -92,15 +92,21 @@ func (s *Server) handleExportSessions(w http.ResponseWriter, r *http.Request) {
 		Dev: qstr(r, "dev"), Peer: qstr(r, "peer"), Domain: qstr(r, "domain"),
 		AppID: qint64(r, "app_id", 0), Proto: qint(r, "proto", 0),
 		Sport: qint(r, "sport", 0), Dport: qint(r, "dport", 0),
-		IfName:   qstr(r, "ifname"),
-		MinBytes: qint64(r, "min_bytes", 0),
-		CursorTS: curTS, CursorID: curID, Limit: 500,
+		IfName:       qstr(r, "ifname"),
+		FlowID:       qstr(r, "flow_id"),
+		CloseReason:  qstr(r, "close_reason"),
+		AppSource:    qstr(r, "app_source"),
+		DomainSource: qstr(r, "domain_source"),
+		VLAN:         qint(r, "vlan", 0),
+		MinBytes:     qint64(r, "min_bytes", 0),
+		CursorTS:     curTS, CursorID: curID, Limit: 500,
 	}
 	cw := setupCSV(w, csvName("sessions"))
 	defer cw.Flush()
 	_ = cw.Write([]string{
 		"时间", "内网IP", "对端", "应用ID", "应用", "域名", "协议", "源端口", "目的端口",
 		"上行字节", "下行字节", "总字节", "包数", "时长ms", "TCP状态",
+		"结束原因", "FlowID", "应用来源", "域名来源", "SNI", "Host", "TLS版本", "VLAN",
 		"重传上行", "重传下行", "接口", "MAC", "Sender",
 	})
 	count := 0
@@ -117,6 +123,8 @@ func (s *Server) handleExportSessions(w http.ResponseWriter, r *http.Request) {
 				intCell(row.Proto), intCell(row.Sport), intCell(row.Dport),
 				i64Cell(row.BytesC2S), i64Cell(row.BytesS2C), i64Cell(row.BytesTotal),
 				i64Cell(row.PktsC2S), i64Cell(row.DurMS), intCell(row.TCPState),
+				row.CloseReason, row.FlowID, row.AppSource, row.DomainSource, row.SNI, row.Host,
+				intCell(row.TLSVersion), intCell(row.VLAN),
 				intCell(row.RetransC2S), intCell(row.RetransS2C), row.IfName, row.Mac, row.Sender,
 			})
 			count++
@@ -152,12 +160,14 @@ func (s *Server) handleExportDNS(w http.ResponseWriter, r *http.Request) {
 		From: from, To: to, Sender: qstr(r, "sender"), Dev: qstr(r, "dev"),
 		QName: qstr(r, "qname"), AppID: qint64(r, "app_id", 0),
 		QType: qint(r, "qtype", 0), RCode: qintPtr(r, "rcode"),
+		Direction: qstr(r, "direction"), Status: qstr(r, "status"),
 		CursorTS: curTS, CursorID: curID, Limit: 500,
 	}
 	cw := setupCSV(w, csvName("dns"))
 	defer cw.Flush()
 	_ = cw.Write([]string{
-		"时间", "内网IP", "DNS服务器", "域名", "类型", "RCODE", "解析结果",
+		"时间", "内网IP", "DNS服务器", "域名", "类型", "方向", "状态", "RCODE",
+		"延迟ms", "答案数", "最小TTL", "AAAA", "CNAME", "TC", "解析结果",
 		"应用ID", "应用", "MAC", "Sender",
 	})
 	count := 0
@@ -171,7 +181,9 @@ func (s *Server) handleExportDNS(w http.ResponseWriter, r *http.Request) {
 			appID, app := appCell(row.AppID, "", row.AppName)
 			_ = cw.Write([]string{
 				row.TS.UTC().Format(time.RFC3339), row.Dev, row.Peer, row.QName,
-				intCell(row.QType), intCell(row.RCode), row.A, appID, app, row.Mac, row.Sender,
+				intCell(row.QType), row.Direction, row.Status, intCell(row.RCode),
+				intCell(row.ElapsedMS), intCell(row.AnswersCount), intCell(row.MinTTL),
+				row.AAAA, row.CNAME, intCell(row.TC), row.A, appID, app, row.Mac, row.Sender,
 			})
 			count++
 			if count >= maxDNSExportRows {

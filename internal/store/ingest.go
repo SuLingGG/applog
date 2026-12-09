@@ -255,7 +255,7 @@ var snapshotColumns = []string{
 	"app_name", "app_name_zh", "app_category", "app_cat_id", "ipver",
 	"conns", "in_bytes", "out_bytes", "in_pkts", "out_pkts", "flows", "bytes", "pkts", "hits",
 	"in_bps", "out_bps", "in_bps_1s", "out_bps_1s", "in_bps_60s", "out_bps_60s",
-	"online_ms", "live", "top_app", "top_app_name", "top_app_bytes", "app_bytes",
+	"rate_1s_valid", "rate_60s_valid", "online_ms", "live", "top_app", "top_app_name", "top_app_bytes", "app_bytes",
 	"url_live", "last_seen", "trunc",
 	"app_flags", "bridge", "mac", "hostname", "vlan", "vendor", "inblacklist",
 	"d_in_bytes", "d_out_bytes", "d_bytes", "d_pkts", "d_flows", "d_hits", "d_dur_ms",
@@ -363,7 +363,7 @@ func (s *Store) applySnapshot(ctx context.Context, tx pgx.Tx, r *model.Record, d
 		key.conns, key.inBytes, key.outBytes, key.inPkts, key.outPkts, key.flows,
 		key.bytes, key.pkts, key.hits,
 		key.inBps, key.outBps, key.inBps1s, key.outBps1s, key.inBps60s, key.outBps60s,
-		key.onlineMs, key.live, key.topApp, key.topAppName, key.topAppBytes, key.appBytes,
+		key.rate1sValid, key.rate60sValid, key.onlineMs, key.live, key.topApp, key.topAppName, key.topAppBytes, key.appBytes,
 		key.urlLive, key.lastSeen, key.trunc,
 		key.appFlags, key.bridge, key.mac, key.hostname, key.vlan, key.vendor, key.inBlacklist,
 		dIn, dOut, dBytes, dPkts, dFlows, dHits, durMs,
@@ -401,6 +401,11 @@ func (s *Store) applySnapshot(ctx context.Context, tx pgx.Tx, r *model.Record, d
 
 	if key.kind == model.TypeIP {
 		if err := upsertDeviceAsset(ctx, tx, r.Sender, key, ts); err != nil {
+			return false, err
+		}
+	}
+	if key.kind == model.TypePeer {
+		if err := upsertPeerGeo(ctx, tx, r.Sender, r.Peer, ts); err != nil {
 			return false, err
 		}
 	}
@@ -452,12 +457,37 @@ func (s *Store) applySnapshot(ctx context.Context, tx pgx.Tx, r *model.Record, d
 	return true, nil
 }
 
+// upsertPeerGeo 保存 peer 快照的最新地理归属；不写 0，不做 OUI/ASN 推断。
+func upsertPeerGeo(ctx context.Context, tx pgx.Tx, sender string, p *model.Peer, ts time.Time) error {
+	if p == nil || p.Peer == "" {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO peer_geo
+		(sender, peer, country, province, city, district, isp, geo_iso, geo_source, last_ts, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())
+		ON CONFLICT (sender, peer) DO UPDATE SET
+			country=COALESCE(NULLIF(EXCLUDED.country,''), peer_geo.country),
+			province=COALESCE(NULLIF(EXCLUDED.province,''), peer_geo.province),
+			city=COALESCE(NULLIF(EXCLUDED.city,''), peer_geo.city),
+			district=COALESCE(NULLIF(EXCLUDED.district,''), peer_geo.district),
+			isp=COALESCE(NULLIF(EXCLUDED.isp,''), peer_geo.isp),
+			geo_iso=COALESCE(NULLIF(EXCLUDED.geo_iso,''), peer_geo.geo_iso),
+			geo_source=COALESCE(NULLIF(EXCLUDED.geo_source,''), peer_geo.geo_source),
+			last_ts=EXCLUDED.last_ts, updated_at=now()
+		WHERE EXCLUDED.last_ts >= peer_geo.last_ts`,
+		sender, p.Peer, nullStr(p.Country), nullStr(p.Province), nullStr(p.City),
+		nullStr(p.District), nullStr(p.ISP), nullStr(p.GeoISO), nullStr(p.GeoSource), ts)
+	return err
+}
+
 // upsertDeviceAsset 把 ip 快照的资产字段写成每设备最新状态；旧时间戳不覆盖新状态。
 func upsertDeviceAsset(ctx context.Context, tx pgx.Tx, sender string, k snapKey, ts time.Time) error {
 	_, err := tx.Exec(ctx, `INSERT INTO device_assets
 		(sender, dev, hostname, mac, bridge, vendor, vlan, ipver, inblacklist,
-		 online_ms, live, conns, in_bytes, out_bytes, in_bps, out_bps, first_seen, last_ts, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17,now())
+		 online_ms, live, conns, in_bytes, out_bytes, in_bps, out_bps,
+		 in_bps_1s, out_bps_1s, in_bps_60s, out_bps_60s, rate_1s_valid, rate_60s_valid,
+		 first_seen, last_ts, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$23,now())
 		ON CONFLICT (sender, dev) DO UPDATE SET
 			hostname=COALESCE(NULLIF(EXCLUDED.hostname,''), device_assets.hostname),
 			mac=COALESCE(NULLIF(EXCLUDED.mac,''), device_assets.mac),
@@ -473,11 +503,18 @@ func upsertDeviceAsset(ctx context.Context, tx pgx.Tx, sender string, k snapKey,
 			out_bytes=COALESCE(EXCLUDED.out_bytes, device_assets.out_bytes),
 			in_bps=COALESCE(EXCLUDED.in_bps, device_assets.in_bps),
 			out_bps=COALESCE(EXCLUDED.out_bps, device_assets.out_bps),
+			in_bps_1s=COALESCE(EXCLUDED.in_bps_1s, device_assets.in_bps_1s),
+			out_bps_1s=COALESCE(EXCLUDED.out_bps_1s, device_assets.out_bps_1s),
+			in_bps_60s=COALESCE(EXCLUDED.in_bps_60s, device_assets.in_bps_60s),
+			out_bps_60s=COALESCE(EXCLUDED.out_bps_60s, device_assets.out_bps_60s),
+			rate_1s_valid=COALESCE(EXCLUDED.rate_1s_valid, device_assets.rate_1s_valid),
+			rate_60s_valid=COALESCE(EXCLUDED.rate_60s_valid, device_assets.rate_60s_valid),
 			first_seen=LEAST(device_assets.first_seen, EXCLUDED.first_seen),
 			last_ts=EXCLUDED.last_ts, updated_at=now()
 		WHERE EXCLUDED.last_ts >= device_assets.last_ts`,
 		sender, k.dev, k.hostname, k.mac, k.bridge, k.vendor, k.vlan, k.ipver, k.inBlacklist,
-		k.onlineMs, k.live, k.conns, k.inBytes, k.outBytes, k.inBps, k.outBps, ts)
+		k.onlineMs, k.live, k.conns, k.inBytes, k.outBytes, k.inBps, k.outBps,
+		k.inBps1s, k.outBps1s, k.inBps60s, k.outBps60s, k.rate1sValid, k.rate60sValid, ts)
 	return err
 }
 
@@ -515,6 +552,7 @@ type snapKey struct {
 	appFlags                                  *int
 	bridge, mac, hostname, vendor             string
 	vlan, inBlacklist                         *int
+	rate1sValid, rate60sValid                 *int
 }
 
 func (k snapKey) entity() string {
@@ -541,6 +579,7 @@ func snapshotKey(r *model.Record) (snapKey, error) {
 			inBps60s: v.InBps60s, outBps60s: v.OutBps60s, onlineMs: v.OnlineMs, live: v.Live,
 			topApp: v.TopApp, topAppName: v.TopAppName, topAppBytes: v.TopAppBytes,
 			appBytes: v.AppBytes, trunc: v.Trunc, vlan: v.Vlan,
+			rate1sValid: v.Rate1sValid, rate60sValid: v.Rate60sValid,
 			bridge: v.Bridge, mac: v.Mac, hostname: v.Hostname, vendor: v.Vendor,
 			inBlacklist: v.InBlacklist}, nil
 	case model.TypeApp:
@@ -570,12 +609,14 @@ func snapshotKey(r *model.Record) (snapKey, error) {
 
 const flowInsertSQL = `INSERT INTO flow_events
 	(sender, boot, seq, ts, dev, peer, ipver, proto, sport, dport, app_id, app_name,
-	 app_name_zh, app_category, app_cat_id, domain, pkts_c2s, pkts_s2c, bytes_c2s,
+	 app_name_zh, app_category, app_cat_id, domain, flow_id, app_source, domain_source,
+	 sni, host, tls_version, vlan, close_reason, pkts_c2s, pkts_s2c, bytes_c2s,
 	 bytes_s2c, bytes_total, dur_ms, first_seen_ms, last_seen_ms, end_ts, tcp_state,
 	 rtt_us, clnt_us, mss, retrans_c2s, retrans_s2c, ifname, mac,
 	 country, province, city, district, isp, asn, trunc)
 	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
-	 $21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40)
+	 $21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,
+	 $41,$42,$43,$44,$45,$46,$47,$48)
 	ON CONFLICT (sender, boot, seq, ts) DO NOTHING`
 
 func applyFlow(ctx context.Context, tx pgx.Tx, r *model.Record, dims *dimBuffer) (bool, error) {
@@ -589,7 +630,9 @@ func applyFlow(ctx context.Context, tx pgx.Tx, r *model.Record, dims *dimBuffer)
 	ct, err := tx.Exec(ctx, flowInsertSQL,
 		r.Sender, r.Boot, r.Seq, r.TSOf(), f.Dev, f.Peer, f.IPVer, f.Proto, f.Sport, f.Dport,
 		f.AppID, nullStr(f.AppName), nullStr(f.AppNameZh), nullStr(f.AppCategory), f.AppCatID,
-		nullStr(f.Domain), f.PktsC2S, f.PktsS2C, f.BytesC2S, f.BytesS2C, total, f.DurMs,
+		nullStr(f.Domain), nullStr(f.FlowID), nullStr(f.AppSource), nullStr(f.DomainSource),
+		nullStr(f.SNI), nullStr(f.Host), f.TLSVersion, f.VLAN, nullStr(f.CloseReason),
+		f.PktsC2S, f.PktsS2C, f.BytesC2S, f.BytesS2C, total, f.DurMs,
 		f.FirstSeenMs, f.LastSeenMs, f.EndTS, f.TCPState, f.RTTUs, f.ClntUs, f.MSS,
 		f.RetransC2S, f.RetransS2C, nullStr(f.IfName), nullStr(f.Mac),
 		nullStr(f.Country), nullStr(f.Province), nullStr(f.City), nullStr(f.District), nullStr(f.ISP), f.ASN, f.Trunc)
@@ -621,17 +664,22 @@ func applyFlow(ctx context.Context, tx pgx.Tx, r *model.Record, dims *dimBuffer)
 
 const dnsInsertSQL = `INSERT INTO dns_events
 	(sender, boot, seq, ts, dev, peer, qname, qtype, a, app_id, app_name, app_category,
-	 app_cat_id, rcode, mac, country, province, city, district, isp, asn, trunc)
-	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+	 app_cat_id, rcode, direction, dns_id, query_ts, elapsed_ms, status, answers_count,
+	 min_ttl, aaaa, cname, query_size, response_size, tc, mac,
+	 country, province, city, district, isp, asn, trunc)
+	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
+	 $21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34)
 	ON CONFLICT (sender, boot, seq, ts) DO NOTHING`
 
 func applyDNS(ctx context.Context, tx pgx.Tx, r *model.Record, dims *dimBuffer) (bool, error) {
 	d := r.DNS
 	ct, err := tx.Exec(ctx, dnsInsertSQL,
-		r.Sender, r.Boot, r.Seq, r.TSOf(), d.Dev, nullStr(d.Peer), d.QName, d.QType,
+		r.Sender, r.Boot, r.Seq, r.TSOf(), d.Dev, d.Peer, d.QName, d.QType,
 		nullStr(d.A), d.AppID, nullStr(d.AppName), nullStr(d.AppCategory), d.AppCatID,
-		d.RCode, nullStr(d.Mac), nullStr(d.Country), nullStr(d.Province), nullStr(d.City),
-		nullStr(d.District), nullStr(d.ISP), d.ASN, d.Trunc)
+		d.RCode, nullStr(d.Direction), d.DNSID, d.QueryTS, d.ElapsedMS, nullStr(d.Status),
+		d.AnswersCount, d.MinTTL, nullStr(d.AAAA), nullStr(d.CNAME), d.QuerySize,
+		d.ResponseSize, d.TC, nullStr(d.Mac), nullStr(d.Country), nullStr(d.Province),
+		nullStr(d.City), nullStr(d.District), nullStr(d.ISP), d.ASN, d.Trunc)
 	if err != nil {
 		return false, fmt.Errorf("写入 dns: %w", err)
 	}

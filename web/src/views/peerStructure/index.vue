@@ -83,7 +83,7 @@ onMounted(() => {
         <div class="card-head">
           <span>对端流量结构</span>
           <span class="muted">
-            按对端聚合；对端当前只有 IP。bytes_in=下行（s2c），bytes_out=上行（c2s）；占比基于窗口内对端快照总流量，表展示 Top 50；与 flow 总量可能有采样差异。
+            按对端聚合；bytes_in=下行（s2c），bytes_out=上行（c2s）。地理来自 peer_geo 最新态，缺失显示“—”，不做 ASN 推断；占比基于窗口内对端快照总流量，表展示 Top 50；与 flow 总量可能有采样差异。
           </span>
         </div>
       </template>
@@ -98,6 +98,14 @@ onMounted(() => {
           empty-text="暂无对端数据"
         >
           <vxe-column field="peer" title="对端 IP" min-width="190" />
+          <vxe-column title="国家 / 地区" min-width="140">
+            <template #default="{ row }">
+              {{ [row.country, row.province, row.city].filter(Boolean).join(" / ") || row.geo_iso || "—" }}
+            </template>
+          </vxe-column>
+          <vxe-column title="运营商" width="120">
+            <template #default="{ row }">{{ row.isp || "—" }}</template>
+          </vxe-column>
           <vxe-column field="bytes_total" title="总流量" width="120" align="right">
             <template #default="{ row }">{{ formatBytes(row.bytes_total) }}</template>
           </vxe-column>

@@ -2,7 +2,14 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import QueryForm from "@/components/QueryForm/index.vue";
 import PageInsight, { type InsightItem } from "@/components/PageInsight/index.vue";
-import { getDevices, getTrafficIntel, type DeviceRow, type TrafficIntelResult } from "@/api/applog";
+import {
+  getDevices,
+  getTrafficIntel,
+  getTrafficJoin,
+  type DeviceRow,
+  type TrafficIntelResult,
+  type TrafficJoinResult
+} from "@/api/applog";
 import { formatBytes, formatNumber, formatTimestamp, presetRange } from "@/utils/time";
 
 defineOptions({ name: "TrafficIntel" });
@@ -10,6 +17,7 @@ defineOptions({ name: "TrafficIntel" });
 const loading = ref(false);
 const devices = ref<DeviceRow[]>([]);
 const data = ref<TrafficIntelResult | null>(null);
+const join = ref<TrafficJoinResult | null>(null);
 const range = ref(presetRange("24h"));
 const filters = reactive({ sender: "" });
 
@@ -17,20 +25,9 @@ const senders = computed(() =>
   devices.value.map(item => ({ label: item.sender || "未知 sender", value: item.sender }))
 );
 
-const actionColors: Record<string, string> = {
-  allow: "var(--rp-c2)",
-  deny: "var(--rp-c5)",
-  shape: "var(--rp-c4)"
-};
-
 const insights = computed<InsightItem[]>(() => {
   const d = data.value;
   const total = Number(d?.total ?? 0);
-  const segments = (d?.action_rows ?? []).map(row => ({
-    label: row.action,
-    value: row.hits,
-    color: actionColors[row.action] ?? "var(--rp-c1)"
-  }));
   const deny = Number(d?.deny ?? 0);
   const dryrunPct = total ? (Number(d?.dryrun ?? 0) / total) * 100 : 0;
   return [
@@ -47,11 +44,12 @@ const insights = computed<InsightItem[]>(() => {
       color: "var(--rp-c3)"
     },
     {
-      label: "动作构成",
-      value: segments[0] ? `${segments[0].label} 为主` : "暂无事件",
-      hint: segments.map(item => `${item.label} ${item.value}`).join(" · ") || "当前窗口无策略事件",
-      color: "var(--rp-c2)",
-      segments
+      label: "命中 → 会话",
+      value: join.value ? `${(join.value.coverage * 100).toFixed(1)}%` : "暂无数据",
+      hint: join.value
+        ? `${formatNumber(join.value.matched)} / ${formatNumber(join.value.with_flow_id)} 带 flow_id`
+        : "v2 traffic 有 flow_id 后才可关联",
+      color: (join.value?.coverage ?? 0) >= 0.8 ? "var(--rp-foam)" : "var(--rp-gold)"
     },
     {
       label: "Dryrun 占比",
@@ -65,14 +63,24 @@ const insights = computed<InsightItem[]>(() => {
 async function load() {
   loading.value = true;
   try {
-    data.value = await getTrafficIntel({
-      from: range.value.from,
-      to: range.value.to,
-      sender: filters.sender,
-      limit: 100
-    });
+    const [intel, joined] = await Promise.all([
+      getTrafficIntel({
+        from: range.value.from,
+        to: range.value.to,
+        sender: filters.sender,
+        limit: 100
+      }),
+      getTrafficJoin({
+        from: range.value.from,
+        to: range.value.to,
+        sender: filters.sender
+      })
+    ]);
+    data.value = intel;
+    join.value = joined;
   } catch {
     data.value = null;
+    join.value = null;
   } finally {
     loading.value = false;
   }
@@ -159,6 +167,26 @@ onMounted(async () => {
       </el-card>
 
       <el-card shadow="never" class="table-card">
+        <template #header>
+          <div class="card-head">
+            <span>策略命中 ↔ 会话</span>
+            <span class="muted">
+              {{ join ? `带 flow_id ${formatNumber(join.with_flow_id)} / 总事件 ${formatNumber(join.total)}，匹配 ${formatNumber(join.matched)}` : "暂无 v2 traffic" }}
+            </span>
+          </div>
+        </template>
+        <vxe-table :data="join?.rows ?? []" :loading="loading" height="100%" size="small" show-overflow empty-text="暂无 v2 策略事件或 flow_id">
+          <vxe-column field="policy_id" title="策略" width="70" />
+          <vxe-column field="action" title="动作" width="70" />
+          <vxe-column field="flows" title="事件" width="80" align="right" />
+          <vxe-column field="matched" title="匹配 flow" width="90" align="right" />
+          <vxe-column title="覆盖率" width="90" align="right">
+            <template #default="{ row }">{{ row.flows ? ((row.matched / row.flows) * 100).toFixed(1) : "0.0" }}%</template>
+          </vxe-column>
+        </vxe-table>
+      </el-card>
+
+      <el-card shadow="never" class="table-card">
         <template #header>地区分布</template>
         <vxe-table :data="data?.region_rows ?? []" :loading="loading" height="100%" size="small" show-overflow empty-text="暂无地区命中">
           <vxe-column title="地区" min-width="180">
@@ -180,13 +208,13 @@ onMounted(async () => {
   gap: 12px;
   height: calc(100vh - 52px);
   padding: 16px;
-  overflow: hidden;
+  overflow-y: auto;
   box-sizing: border-box;
 }
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(220px, 1fr));
   gap: 12px;
   flex: 1;
   min-height: 0;

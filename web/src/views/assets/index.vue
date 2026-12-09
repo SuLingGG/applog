@@ -107,11 +107,21 @@ onMounted(async () => {
           <vxe-column field="conns" title="连接数" width="90" align="right">
             <template #default="{ row }">{{ formatNumber(row.conns) }}</template>
           </vxe-column>
-          <vxe-column field="in_bps" title="当前下行" width="110" align="right">
-            <template #default="{ row }">{{ formatRate(row.in_bps) }}</template>
+          <vxe-column title="当前下行" width="120" align="right">
+            <template #default="{ row }">
+              <span v-if="row.rate_60s_valid === 1 && row.in_bps_60s != null">{{ formatRate(row.in_bps_60s) }}</span>
+              <span v-else-if="row.rate_1s_valid === 1 && row.in_bps_1s != null">{{ formatRate(row.in_bps_1s) }}</span>
+              <span v-else-if="row.in_bps == null">—</span>
+              <span v-else>{{ formatRate(row.in_bps) }}</span>
+            </template>
           </vxe-column>
-          <vxe-column field="out_bps" title="当前上行" width="110" align="right">
-            <template #default="{ row }">{{ formatRate(row.out_bps) }}</template>
+          <vxe-column title="当前上行" width="120" align="right">
+            <template #default="{ row }">
+              <span v-if="row.rate_60s_valid === 1 && row.out_bps_60s != null">{{ formatRate(row.out_bps_60s) }}</span>
+              <span v-else-if="row.rate_1s_valid === 1 && row.out_bps_1s != null">{{ formatRate(row.out_bps_1s) }}</span>
+              <span v-else-if="row.out_bps == null">—</span>
+              <span v-else>{{ formatRate(row.out_bps) }}</span>
+            </template>
           </vxe-column>
           <vxe-column field="in_bytes" title="累计下行" width="110" align="right">
             <template #default="{ row }">{{ formatBytes(row.in_bytes) }}</template>

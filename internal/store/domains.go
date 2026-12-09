@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -40,6 +41,24 @@ func (s *Store) DomainIntel(ctx context.Context, f DomainIntelFilter) (DomainInt
 	if f.Limit <= 0 || f.Limit > 200 {
 		f.Limit = 50
 	}
+	checkArgs := []any{f.From, f.To}
+	checkSender := ""
+	if f.Sender != "" {
+		checkArgs = append(checkArgs, f.Sender)
+		checkSender = fmt.Sprintf(" AND sender=$%d", len(checkArgs))
+	}
+	var newQueries int64
+	_ = s.pool.QueryRow(ctx, `SELECT count(*) FROM dns_events
+		WHERE ts>=$1 AND ts<$2 AND direction='query'`+checkSender, checkArgs...).Scan(&newQueries)
+
+	hitCond := "direction='query'"
+	responseCond := "direction='response'"
+	if newQueries == 0 {
+		// 旧数据没有 direction，按旧契约 response 兼容；一旦新 query 出现，旧行不再混入。
+		hitCond = "direction IS NULL"
+		responseCond = "direction IS NULL"
+	}
+
 	args := []any{out.PrevFrom, f.From, f.To}
 	senderCond := ""
 	if f.Sender != "" {
@@ -48,12 +67,18 @@ func (s *Store) DomainIntel(ctx context.Context, f DomainIntelFilter) (DomainInt
 	}
 	args = append(args, f.Limit)
 	sql := fmt.Sprintf(`WITH cur AS (
-			SELECT qname, count(*) hits, count(DISTINCT dev) devs,
-				count(*) FILTER (WHERE rcode=3) nx,
-				count(*) FILTER (WHERE rcode=0) ok
+			SELECT qname,
+				count(*) FILTER (WHERE `+hitCond+`) hits,
+				count(DISTINCT dev) FILTER (WHERE `+hitCond+`) devs,
+				count(*) FILTER (WHERE `+responseCond+`
+					AND (status='nxdomain' OR (status IS NULL AND rcode=3))) nx,
+				count(*) FILTER (WHERE `+responseCond+`
+					AND (status='ok' OR (status IS NULL AND rcode=0))) ok
 			FROM dns_events WHERE ts>=$2 AND ts<$3%s GROUP BY qname
 		), prev AS (
-			SELECT qname, count(*) hits, count(DISTINCT dev) devs
+			SELECT qname,
+				count(*) FILTER (WHERE `+hitCond+`) hits,
+				count(DISTINCT dev) FILTER (WHERE `+hitCond+`) devs
 			FROM dns_events WHERE ts>=$1 AND ts<$2%s GROUP BY qname
 		), merged AS (
 			SELECT COALESCE(c.qname,p.qname) qname,
@@ -102,7 +127,9 @@ func (s *Store) DomainIntel(ctx context.Context, f DomainIntelFilter) (DomainInt
 				  AND f.ts>=d.ts AND f.ts<d.ts+interval '5 minutes'
 			)) linked
 		FROM dns_events d
-		WHERE d.ts>=$1 AND d.ts<$2 AND d.qname=ANY($3)` +
+		WHERE d.ts>=$1 AND d.ts<$2 AND d.qname=ANY($3)
+		  AND ` + strings.ReplaceAll(responseCond, "direction", "d.direction") + `
+		  AND (d.status IS NULL OR d.status<>'timeout')` +
 		func() string {
 			if f.Sender != "" {
 				return " AND d.sender=$4"

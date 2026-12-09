@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import { useRouter } from "vue-router";
 import QueryForm from "@/components/QueryForm/index.vue";
 import AppPager from "@/components/AppPager/index.vue";
 import PageInsight, { type InsightItem } from "@/components/PageInsight/index.vue";
@@ -20,6 +21,7 @@ import { useCursorPage } from "@/utils/useCursorPage";
 
 defineOptions({ name: "Traffic" });
 
+const router = useRouter();
 const devices = ref<DeviceRow[]>([]);
 const range = ref(presetRange("24h"));
 const pageSize = ref(50);
@@ -174,6 +176,11 @@ function handleReset(payload: { from: string; to: string }) {
   reset();
 }
 
+function viewFlow(row: TrafficRow) {
+  if (!row.flow_id) return;
+  void router.push({ path: "/sessions", query: { flow_id: row.flow_id } });
+}
+
 function openDetail(row: TrafficRow) {
   activeRow.value = row;
   drawerVisible.value = true;
@@ -276,9 +283,10 @@ onMounted(async () => {
               {{ [row.country, row.province, row.city, row.district].filter(Boolean).join(" / ") || "-" }}
             </template>
           </vxe-column>
-          <vxe-column title="操作" width="64" fixed="right" align="center">
+          <vxe-column title="操作" width="110" fixed="right" align="center">
             <template #default="{ row }">
               <el-button link type="primary" @click.stop="openDetail(row)">详情</el-button>
+              <el-button v-if="row.flow_id" link type="primary" @click.stop="viewFlow(row)">会话</el-button>
             </template>
           </vxe-column>
         </vxe-table>

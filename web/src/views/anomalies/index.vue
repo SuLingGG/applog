@@ -16,6 +16,7 @@ const filters = reactive({ sender: "" });
 const senders = computed(() =>
   devices.value.map(item => ({ label: item.sender || "未知 sender", value: item.sender }))
 );
+const criticalCount = computed(() => items.value.filter(i => i.severity === "critical").length);
 const warnCount = computed(() => items.value.filter(i => i.severity === "warn").length);
 
 const pageInsights = computed<InsightItem[]>(() => {
@@ -23,21 +24,7 @@ const pageInsights = computed<InsightItem[]>(() => {
   items.value.forEach(item => {
     counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
   });
-  const kindColors = [
-    "var(--rp-c1)",
-    "var(--rp-c4)",
-    "var(--rp-c3)",
-    "var(--rp-c2)",
-    "var(--rp-c6)",
-    "var(--rp-c7)"
-  ];
-  const segments = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([kind, value], index) => ({
-      label: kindLabel[kind] ?? kind,
-      value,
-      color: kindColors[index % kindColors.length]
-    }));
+    const kinds = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   return [
     {
       label: "异常总数",
@@ -47,16 +34,15 @@ const pageInsights = computed<InsightItem[]>(() => {
     },
     {
       label: "需关注",
-      value: formatNumber(warnCount.value),
-      hint: warnCount.value ? "建议优先处理" : "暂无高危项",
-      color: "var(--rp-gold)",
+      value: formatNumber(criticalCount.value + warnCount.value),
+      hint: criticalCount.value ? `${criticalCount.value} 条 critical，建议优先处理` : warnCount.value ? "建议优先处理" : "暂无高危项",
+      color: "var(--rp-gold)"
     },
     {
       label: "类型分布",
-      value: segments[0] ? `${segments[0].label} 最多` : "暂无异常",
-      hint: segments.map(item => `${item.label} ${item.value}`).join(" · ") || "当前窗口无数据",
-      color: "var(--rp-c2)",
-      segments
+      value: kinds[0] ? `${kindLabel[kinds[0][0]] ?? kinds[0][0]} 最多` : "暂无异常",
+      hint: kinds.map(([kind, value]) => `${kindLabel[kind] ?? kind} ${value}`).join(" · ") || "当前窗口无数据",
+      color: "var(--rp-c2)"
     },
     {
       label: "时间范围",
@@ -73,12 +59,28 @@ const kindLabel: Record<string, string> = {
   fanout: "Fan-out",
   mac_conflict: "IP↔MAC",
   ip_conflict: "MAC↔IP",
-  nxdomain: "NXDOMAIN"
+  nxdomain: "NXDOMAIN",
+  dns_timeout: "DNS 超时",
+  dns_slow: "DNS 慢解析",
+  dns_upstream_timeout: "上游 DNS 超时",
+  dns_upstream_nx: "上游 NXDOMAIN",
+  dns_failure: "DNS 失败",
+  dns_pairing: "DNS 配对",
+  dns_legacy_mixed: "DNS 旧数据",
+  dns_client_fanout: "DNS 客户端扇出",
+  tcp_rst: "TCP RST",
+  qoe_missing: "QoE 缺失",
+  traffic_flow_join: "策略↔flow",
+  rate_validity: "速率有效性",
+  identification_coverage: "识别覆盖"
 };
 
 function displayValue(item: AnomalyItem): string {
-  if (item.metric === "retrans_rate" || item.metric === "nxdomain_rate") return `${(item.value * 100).toFixed(1)}%`;
+  const percent = ["retrans_rate", "nxdomain_rate", "timeout_rate", "rst_rate", "join_coverage",
+    "rtt_missing_rate", "noerror_rate", "pairing_rate", "rate_1s_valid_rate"].includes(item.metric);
+  if (percent) return `${(item.value * 100).toFixed(1)}%`;
   if (item.metric === "rtt_p95_us") return `${(item.value / 1000).toFixed(0)} ms`;
+  if (item.metric === "p95_ms") return `${item.value.toFixed(0)} ms`;
   return formatNumber(item.value);
 }
 
@@ -137,8 +139,8 @@ onMounted(async () => {
         <vxe-table :data="items" :loading="loading" height="100%" size="medium" show-overflow empty-text="当前窗口未发现异常">
           <vxe-column field="severity" title="级别" width="80">
             <template #default="{ row }">
-              <el-tag :type="row.severity === 'warn' ? 'warning' : 'info'" size="small">
-                {{ row.severity === "warn" ? "关注" : "提示" }}
+              <el-tag :type="row.severity === 'critical' ? 'danger' : row.severity === 'warn' ? 'warning' : 'info'" size="small">
+                {{ row.severity === "critical" ? "严重" : row.severity === "warn" ? "关注" : "提示" }}
               </el-tag>
             </template>
           </vxe-column>
