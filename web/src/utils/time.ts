@@ -36,6 +36,14 @@ export function presetRange(preset: TimePreset): { from: string; to: string } {
   return { from: toRFC3339(from), to: toRFC3339(to) };
 }
 
+/** 查询按钮使用：快捷范围以点击查询的时刻为基准重新计算；自定义范围保持固定。 */
+export function resolveTimeRange(
+  preset: TimePreset,
+  range: { from: string; to: string }
+): { from: string; to: string } {
+  return preset === "custom" ? { ...range } : presetRange(preset);
+}
+
 /** 自定义 Date 区间 -> RFC3339；调用方保证两个值都存在 */
 export function customRange(from: Date, to: Date): { from: string; to: string } {
   return { from: toRFC3339(from), to: toRFC3339(to) };

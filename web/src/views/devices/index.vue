@@ -84,6 +84,10 @@ function assetRate(row: TopRow, dir: "in" | "out"): number | undefined {
   return legacy;
 }
 
+function snapshotAvailable(row: TopRow): boolean {
+  return Number(row.samples ?? 0) > 0;
+}
+
 function assetOnline(asset?: AssetRow): string {
   if (!asset || asset.live === undefined || asset.live === null) return "—";
   if (asset.live !== 1) return "离线";
@@ -285,10 +289,10 @@ onMounted(async () => {
             <template #default="{ row }">{{ formatNumber(row.pkts) }}</template>
           </vxe-column>
           <vxe-column field="rate_in_max" title="峰值下行" align="right" width="120" sortable>
-            <template #default="{ row }">{{ formatRate(row.rate_in_max) }}</template>
+            <template #default="{ row }">{{ snapshotAvailable(row) ? formatRate(row.rate_in_max) : "—" }}</template>
           </vxe-column>
           <vxe-column field="rate_out_max" title="峰值上行" align="right" width="120" sortable>
-            <template #default="{ row }">{{ formatRate(row.rate_out_max) }}</template>
+            <template #default="{ row }">{{ snapshotAvailable(row) ? formatRate(row.rate_out_max) : "—" }}</template>
           </vxe-column>
           <vxe-column field="avg_in_bps" title="平均下行" align="right" width="120">
             <template #default="{ row }">{{ formatRate(row.avg_in_bps) }}</template>
@@ -297,7 +301,7 @@ onMounted(async () => {
             <template #default="{ row }">{{ formatRate(row.avg_out_bps) }}</template>
           </vxe-column>
           <vxe-column field="conns_max" title="连接数" align="right" width="100" sortable>
-            <template #default="{ row }">{{ formatNumber(row.conns_max) }}</template>
+            <template #default="{ row }">{{ snapshotAvailable(row) ? formatNumber(row.conns_max) : "—" }}</template>
           </vxe-column>
           <vxe-column title="操作" width="90" fixed="right" align="center">
             <template #default="{ row }">

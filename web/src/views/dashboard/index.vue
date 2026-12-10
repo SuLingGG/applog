@@ -21,6 +21,7 @@ import {
   formatNumber,
   formatRate,
   presetRange,
+  resolveTimeRange,
   type TimePreset
 } from "@/utils/time";
 
@@ -475,6 +476,7 @@ async function loadRankings() {
 }
 
 async function loadOverview() {
+  range.value = resolveTimeRange(preset.value, range.value);
   loading.value = true;
   try {
     data.value = await getOverview({

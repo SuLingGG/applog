@@ -21,6 +21,7 @@ import {
   formatRate,
   formatTimestamp,
   presetRange,
+  resolveTimeRange,
   type TimePreset
 } from "@/utils/time";
 
@@ -142,6 +143,7 @@ async function loadDevices() {
 
 async function load() {
   if (!dev.value) return;
+  range.value = resolveTimeRange(preset.value, range.value);
   loading.value = true;
   try {
     const params = { from: range.value.from, to: range.value.to, sender: sender.value, dev: dev.value };

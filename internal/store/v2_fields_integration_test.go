@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -97,4 +98,44 @@ func TestIntegrationV2Fields(t *testing.T) {
 		t.Fatalf("字段覆盖失败: %v %v", len(cov), err)
 	}
 	_ = ctx
+}
+
+// 快照的 app_top_n 只有 8，Top 必须直接聚合 flow_events，不能只返回快照里
+// 的少量应用。这里写入 12 个不同 app_id，要求全部进入榜单。
+func TestIntegrationTopIncludesAllFlowApps(t *testing.T) {
+	st := testStore(t)
+	defer st.Close()
+	ctx := context.Background()
+	ts := fixtureReceived
+	recs := make([]*model.Record, 0, 12)
+	for i := 1; i <= 12; i++ {
+		appID := int64(9000 + i)
+		bytes := int64(100 * i)
+		env := model.Envelope{V: 1, T: "flow", Seq: int64(i), TS: ts.Unix(), Sender: "s-top", Boot: 1}
+		recs = append(recs, &model.Record{
+			Envelope: env,
+			Kind:     model.TypeFlow,
+			Flow: &model.Flow{
+				Envelope:   env,
+				Dev:        "10.0.0.8",
+				Peer:       "1.1.1.1",
+				AppID:      &appID,
+				AppNameZh:  fmt.Sprintf("全量应用-%02d", i),
+				BytesC2S:   &bytes,
+				BytesS2C:   &bytes,
+				BytesTotal: &bytes,
+			},
+		})
+	}
+	if _, err := st.Ingest(ctx, recs, nil, BatchMeta{ReceivedAt: ts}); err != nil {
+		t.Fatal(err)
+	}
+	from, to := ts.Add(-time.Hour), ts.Add(time.Hour)
+	top, err := st.Top(ctx, TopQuery{Dim: "app", Metric: "bytes", From: from, To: to, Page: 1, Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if top.Total != 12 || len(top.Rows) != 12 {
+		t.Fatalf("Top 应用总数=%d rows=%d，期望 12/12（不能受 app_top_n 截断）", top.Total, len(top.Rows))
+	}
 }

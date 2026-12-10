@@ -45,8 +45,9 @@ type PeerStructure struct {
 	Rows       []PeerStructureRow `json:"rows"`
 }
 
-// PeerStructure 从 agg 表按对端聚合。这里不用 snapshots 的累计值直接 sum，
-// 否则 24h 内每分钟快照会被重复累计。
+// PeerStructure 直接从 flow_events 按对端聚合，保证窗口内所有对端都参与
+// 集中度计算，不受快照 top-N 截断影响。方向口径：bytes_in=下行=s2c，
+// bytes_out=上行=c2s。
 func (s *Store) PeerStructure(ctx context.Context, f PeerStructureFilter) (PeerStructure, error) {
 	if f.Limit <= 0 || f.Limit > 500 {
 		f.Limit = 200
@@ -56,9 +57,8 @@ func (s *Store) PeerStructure(ctx context.Context, f PeerStructureFilter) (PeerS
 		f.Limit = 10
 	}
 	out := PeerStructure{From: f.From, To: f.To, Rows: []PeerStructureRow{}}
-	table, _ := aggTableFor(f.From, f.To)
 	args := []any{f.From, f.To}
-	where := "kind='peer' AND bucket>=$1 AND bucket<$2"
+	where := "ts>=$1 AND ts<$2 AND NULLIF(btrim(peer),'') IS NOT NULL"
 	if f.Sender != "" {
 		args = append(args, f.Sender)
 		where += fmt.Sprintf(" AND sender=$%d", len(args))
@@ -67,10 +67,10 @@ func (s *Store) PeerStructure(ctx context.Context, f PeerStructureFilter) (PeerS
 	rows, err := s.pool.Query(ctx, fmt.Sprintf(`
 		WITH p AS (
 			SELECT peer,
-				COALESCE(sum(bytes_in),0) AS bytes_in,
-				COALESCE(sum(bytes_out),0) AS bytes_out,
+				COALESCE(sum(bytes_s2c),0) AS bytes_in,
+				COALESCE(sum(bytes_c2s),0) AS bytes_out,
 				COALESCE(sum(bytes_total),0) AS bytes_total,
-				COALESCE(sum(flows),0) AS flows,
+				count(*) AS flows,
 				count(DISTINCT dev) AS devices
 			FROM %s WHERE %s GROUP BY peer
 			HAVING COALESCE(sum(bytes_total),0) > 0
@@ -94,7 +94,7 @@ func (s *Store) PeerStructure(ctx context.Context, f PeerStructureFilter) (PeerS
 			sum(r.bytes_out) OVER ()
 		FROM r LEFT JOIN g USING (peer)
 		ORDER BY r.bytes_total DESC, r.peer
-		LIMIT $%d`, table, where, limitArg), append(args, f.Limit)...)
+		LIMIT $%d`, "flow_events", where, limitArg), append(args, f.Limit)...)
 	if err != nil {
 		return out, fmt.Errorf("对端流量结构: %w", err)
 	}

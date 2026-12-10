@@ -25,6 +25,7 @@ import {
   formatNumber,
   formatRate,
   presetRange,
+  resolveTimeRange,
   type TimePreset
 } from "@/utils/time";
 
@@ -40,12 +41,6 @@ const loading = ref(false);
 const devices = ref<DeviceRow[]>([]);
 const rows = ref<TopRow[]>([]);
 const peerSummary = ref<PeerStructureResult | null>(null);
-// 应用/域名维度没有方向字段；其余维度按维度本身决定列是否存在，
-// 避免依赖首屏数据导致 VXE 动态列顺序漂移。
-const hasDirection = computed(
-  () => filters.dim !== "app" && filters.dim !== "domain"
-);
-
 const pageInsights = computed<InsightItem[]>(() => {
   const list = rows.value;
   const pageTotal = list.reduce((sum, row) => sum + Number(row.bytes_total ?? 0), 0);
@@ -143,9 +138,7 @@ const metricOptions: Array<{ label: string; value: TopMetric }> = [
   { label: "下行流量", value: "bytes_in" },
   { label: "上行流量", value: "bytes_out" },
   { label: "包数", value: "pkts" },
-  { label: "流数", value: "flows" },
-  { label: "连接数", value: "conns" },
-  { label: "速率", value: "rate" }
+  { label: "流数", value: "flows" }
 ];
 
 const senders = computed(() =>
@@ -159,14 +152,8 @@ const dimTitle = computed(
   () => dimOptions.find(item => item.value === filters.dim)?.label ?? "维度"
 );
 
-const availableMetrics = computed(() => {
-  if (filters.dim === "app" || filters.dim === "domain") {
-    return metricOptions.filter(
-      item => item.value !== "bytes_in" && item.value !== "bytes_out"
-    );
-  }
-  return metricOptions;
-});
+// flow 全量榜单没有 snapshot 的 conns/rate 指标，指标菜单只保留可验证的流量/包/流。
+const availableMetrics = computed(() => metricOptions);
 
 const metricTitle = computed(
   () => metricOptions.find(item => item.value === filters.metric)?.label ?? "指标"
@@ -184,6 +171,7 @@ async function loadDevices() {
 }
 
 async function loadTop() {
+  range.value = resolveTimeRange(preset.value, range.value);
   loading.value = true;
   try {
     const peerRequest =
@@ -237,6 +225,10 @@ async function loadTop() {
   } finally {
     loading.value = false;
   }
+}
+
+function snapshotAvailable(row: TopRow): boolean {
+  return Number(row.samples ?? 0) > 0;
 }
 
 function peerGeoLabel(row: TopRow): string {
@@ -448,6 +440,9 @@ onMounted(async () => {
         <el-button :loading="bgExporting" @click="exportBackground">后台导出</el-button>
         <el-button @click="saveView">保存视图</el-button>
       </div>
+    <p class="ranking-hint">
+      榜单按所选时间范围内的 flow 事件聚合全部记录：应用要求 app_id≠0，域名/对端/设备去除空值；端口/接口包含未知项。峰值/连接数/采样数来自快照，无快照时显示“—”。
+    </p>
 
     <PageInsight :items="pageInsights" />
 
@@ -500,10 +495,10 @@ onMounted(async () => {
           width="90"
           align="right"
         />
-        <vxe-column field="bytes_in" title="下行" width="120" align="right" sortable v-if="hasDirection">
+        <vxe-column field="bytes_in" title="下行" width="120" align="right" sortable>
           <template #default="{ row }">{{ formatBytes(row.bytes_in) }}</template>
         </vxe-column>
-        <vxe-column field="bytes_out" title="上行" width="120" align="right" sortable v-if="hasDirection">
+        <vxe-column field="bytes_out" title="上行" width="120" align="right" sortable>
           <template #default="{ row }">{{ formatBytes(row.bytes_out) }}</template>
         </vxe-column>
         <vxe-column field="bytes_total" title="总流量" width="130" align="right" sortable>
@@ -534,13 +529,13 @@ onMounted(async () => {
           <template #default="{ row }">{{ formatNumber(row.flows) }}</template>
         </vxe-column>
         <vxe-column field="conns_max" title="连接数" width="100" align="right" :sortable="filters.dim !== 'ifname'">
-          <template #default="{ row }">{{ formatNumber(row.conns_max) }}</template>
+          <template #default="{ row }">{{ snapshotAvailable(row) ? formatNumber(row.conns_max) : "—" }}</template>
         </vxe-column>
         <vxe-column field="rate_in_max" title="峰值下行速率" width="140" align="right" :sortable="filters.dim !== 'ifname'">
-          <template #default="{ row }">{{ formatRate(row.rate_in_max) }}</template>
+          <template #default="{ row }">{{ snapshotAvailable(row) ? formatRate(row.rate_in_max) : "—" }}</template>
         </vxe-column>
         <vxe-column field="rate_out_max" title="峰值上行速率" width="140" align="right" :sortable="filters.dim !== 'ifname'">
-          <template #default="{ row }">{{ formatRate(row.rate_out_max) }}</template>
+          <template #default="{ row }">{{ snapshotAvailable(row) ? formatRate(row.rate_out_max) : "—" }}</template>
         </vxe-column>
         <vxe-column field="avg_in_bps" title="平均下行速率" width="140" align="right">
           <template #default="{ row }">{{ formatRate(row.avg_in_bps) }}</template>
@@ -548,7 +543,9 @@ onMounted(async () => {
         <vxe-column field="avg_out_bps" title="平均上行速率" width="140" align="right">
           <template #default="{ row }">{{ formatRate(row.avg_out_bps) }}</template>
         </vxe-column>
-        <vxe-column field="samples" title="采样数" width="100" align="right" />
+        <vxe-column field="samples" title="采样数" width="100" align="right">
+          <template #default="{ row }">{{ snapshotAvailable(row) ? formatNumber(row.samples) : "—" }}</template>
+        </vxe-column>
         <vxe-column title="操作" width="120" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" @click.stop="goSessions(row)">
@@ -632,6 +629,13 @@ onMounted(async () => {
 
 .search-input {
   width: 220px;
+}
+
+.ranking-hint {
+  margin: -2px 2px 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--rp-subtle);
 }
 
 .table-card {

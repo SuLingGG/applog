@@ -2,7 +2,7 @@
 import { ref } from "vue";
 import { ArrowDown, ArrowUp, Refresh, Search } from "@element-plus/icons-vue";
 import TimeRange from "@/components/TimeRange/index.vue";
-import { presetRange, type TimePreset } from "@/utils/time";
+import { presetRange, resolveTimeRange, type TimePreset } from "@/utils/time";
 
 defineOptions({ name: "QueryForm" });
 
@@ -42,6 +42,8 @@ function handleRange(payload: { preset: TimePreset; from: string; to: string }) 
 }
 
 function handleSearch() {
+  // 快捷范围每次点击查询都以“现在”为终点重新计算，避免连续查询固定窗口。
+  range.value = resolveTimeRange(preset.value, range.value);
   emit("search", { ...range.value });
 }
 

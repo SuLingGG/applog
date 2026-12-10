@@ -68,6 +68,239 @@ type TopResult struct {
 	Rows  []TopRow `json:"rows"`
 }
 
+// flowDimConf 描述一个直接基于 flow_events 的 Top 维度。
+// 快照预聚合按 app_top_n 截断，不能用于“全量排名”；所有 Top 维度统一走 flow_events。
+type flowDimConf struct {
+	keyExpr    string
+	groupExpr  string
+	appIDExpr  string
+	labelExpr  string
+	searchExpr string
+	filters    []string
+}
+
+func flowDimConfig(dim string) (flowDimConf, bool) {
+	switch dim {
+	case "app":
+		return flowDimConf{
+			keyExpr:    "app_id",
+			groupExpr:  "app_id",
+			appIDExpr:  "COALESCE(max(app_id),0)",
+			labelExpr:  "COALESCE(NULLIF(max(app_name_zh),''),NULLIF(max(app_name),''),max(app_id::text),'未知')",
+			searchExpr: "(app_name ILIKE $%d OR app_name_zh ILIKE $%d OR app_id::text ILIKE $%d)",
+			filters:    []string{"app_id IS NOT NULL", "app_id<>0"},
+		}, true
+	case "domain":
+		return flowDimConf{
+			keyExpr:    "COALESCE(NULLIF(domain,''),'未知')",
+			groupExpr:  "COALESCE(NULLIF(domain,''),'未知')",
+			appIDExpr:  "0::bigint",
+			searchExpr: "COALESCE(NULLIF(domain,''),'未知') ILIKE $%d",
+			filters:    []string{"NULLIF(btrim(domain),'') IS NOT NULL"},
+		}, true
+	case "peer":
+		return flowDimConf{
+			keyExpr:    "COALESCE(NULLIF(peer,''),'未知')",
+			groupExpr:  "COALESCE(NULLIF(peer,''),'未知')",
+			appIDExpr:  "0::bigint",
+			searchExpr: "COALESCE(NULLIF(peer,''),'未知') ILIKE $%d",
+			filters:    []string{"NULLIF(btrim(peer),'') IS NOT NULL"},
+		}, true
+	case "dev":
+		return flowDimConf{
+			keyExpr:    "COALESCE(NULLIF(dev,''),'未知')",
+			groupExpr:  "COALESCE(NULLIF(dev,''),'未知')",
+			appIDExpr:  "0::bigint",
+			searchExpr: "COALESCE(NULLIF(dev,''),'未知') ILIKE $%d",
+			filters:    []string{"NULLIF(btrim(dev),'') IS NOT NULL"},
+		}, true
+	case "port":
+		return flowDimConf{
+			keyExpr:    "COALESCE(dport::text,'未知')",
+			groupExpr:  "COALESCE(dport::text,'未知')",
+			appIDExpr:  "0::bigint",
+			searchExpr: "COALESCE(dport::text,'未知') ILIKE $%d",
+		}, true
+	case "ifname":
+		return flowDimConf{
+			keyExpr:    "COALESCE(NULLIF(ifname,''),'未知')",
+			groupExpr:  "COALESCE(NULLIF(ifname,''),'未知')",
+			appIDExpr:  "0::bigint",
+			searchExpr: "COALESCE(NULLIF(ifname,''),'未知') ILIKE $%d",
+		}, true
+	case "vlan":
+		return flowDimConf{
+			keyExpr:    "COALESCE(vlan::text,'未知')",
+			groupExpr:  "COALESCE(vlan::text,'未知')",
+			appIDExpr:  "0::bigint",
+			searchExpr: "COALESCE(vlan::text,'未知') ILIKE $%d",
+		}, true
+	case "country":
+		return flowDimConf{
+			keyExpr:    "COALESCE(NULLIF(split_part(country,E'\\t',1),''),'未知')",
+			groupExpr:  "COALESCE(NULLIF(split_part(country,E'\\t',1),''),'未知')",
+			appIDExpr:  "0::bigint",
+			searchExpr: "COALESCE(NULLIF(split_part(country,E'\\t',1),''),'未知') ILIKE $%d",
+			filters:    []string{"NULLIF(btrim(country),'') IS NOT NULL", "country NOT IN ('IANA','局域网','IANA特殊地址')"},
+		}, true
+	case "district":
+		return flowDimConf{
+			keyExpr:    "COALESCE(NULLIF(district,''),'未知')",
+			groupExpr:  "COALESCE(NULLIF(district,''),'未知')",
+			appIDExpr:  "0::bigint",
+			searchExpr: "COALESCE(NULLIF(district,''),'未知') ILIKE $%d",
+		}, true
+	case "isp":
+		return flowDimConf{
+			keyExpr:    "COALESCE(NULLIF(isp,''),'未知')",
+			groupExpr:  "COALESCE(NULLIF(isp,''),'未知')",
+			appIDExpr:  "0::bigint",
+			searchExpr: "COALESCE(NULLIF(isp,''),'未知') ILIKE $%d",
+		}, true
+	default:
+		return flowDimConf{}, false
+	}
+}
+
+func flowMetricExpr(metric string) string {
+	switch metric {
+	case "bytes_in":
+		return "COALESCE(sum(bytes_s2c),0)"
+	case "bytes_out":
+		return "COALESCE(sum(bytes_c2s),0)"
+	case "pkts":
+		return "COALESCE(sum(COALESCE(pkts_c2s,0)+COALESCE(pkts_s2c,0)),0)"
+	case "flows":
+		return "count(*)"
+	case "conns":
+		return "count(*)"
+	case "rate":
+		return "COALESCE(sum(bytes_total),0)"
+	default: // bytes
+		return "COALESCE(sum(bytes_total),0)"
+	}
+}
+
+// flowSortExpr 只允许已知聚合列，避免把用户输入拼进 ORDER BY。
+func flowSortExpr(field string) (string, bool) {
+	switch field {
+	case "bytes_total", "bytes":
+		return "COALESCE(sum(bytes_total),0)", true
+	case "bytes_in":
+		return "COALESCE(sum(bytes_s2c),0)", true
+	case "bytes_out":
+		return "COALESCE(sum(bytes_c2s),0)", true
+	case "pkts":
+		return "COALESCE(sum(COALESCE(pkts_c2s,0)+COALESCE(pkts_s2c,0)),0)", true
+	case "flows", "conns_max", "conns":
+		return "count(*)", true
+	case "rate_in_max", "rate_out_max", "samples":
+		return "COALESCE(sum(bytes_total),0)", true
+	default:
+		return "", false
+	}
+}
+
+// Top 直接按 flow_events 聚合。这样指定窗口内所有被日志记录的应用/域名/
+// 对端/设备/端口/接口都参与排名，不受快照 top-N 截断影响。
+func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
+	conf, ok := flowDimConfig(q.Dim)
+	if !ok {
+		return TopResult{}, fmt.Errorf("未知维度 %q", q.Dim)
+	}
+	if q.Page < 1 {
+		q.Page = 1
+	}
+	if q.Limit <= 0 {
+		q.Limit = 20
+	}
+	if q.Limit > 200 {
+		q.Limit = 200
+	}
+
+	args := []any{q.From, q.To}
+	conds := []string{"ts>=$1", "ts<$2"}
+	if q.Sender != "" {
+		args = append(args, q.Sender)
+		conds = append(conds, fmt.Sprintf("sender=$%d", len(args)))
+	}
+	if q.Dev != "" {
+		args = append(args, q.Dev)
+		conds = append(conds, fmt.Sprintf("dev=$%d", len(args)))
+	}
+	if q.Search != "" {
+		args = append(args, "%"+q.Search+"%")
+		n := len(args)
+		// 同一个搜索参数可以重复引用（例如 app_name/app_name_zh/app_id）。
+		formatArgs := make([]any, strings.Count(conf.searchExpr, "%d"))
+		for i := range formatArgs {
+			formatArgs[i] = n
+		}
+		conds = append(conds, fmt.Sprintf(conf.searchExpr, formatArgs...))
+	}
+	conds = append(conds, conf.filters...)
+
+	orderExpr := flowMetricExpr(q.Metric)
+	if expr, ok := flowSortExpr(q.Sort); ok {
+		orderExpr = expr
+	}
+	orderDir := "DESC"
+	if strings.EqualFold(q.Order, "asc") {
+		orderDir = "ASC"
+	}
+
+	labelExpr := conf.labelExpr
+	if labelExpr == "" {
+		labelExpr = "COALESCE(max(" + conf.keyExpr + "),'')"
+	}
+	args = append(args, q.Limit, (q.Page-1)*q.Limit)
+	sql := fmt.Sprintf(`SELECT %s::text AS key, %s AS app_id,
+			COALESCE(%s,'') AS label,
+			COALESCE(max(app_category),'') AS app_category,
+			COALESCE(sum(bytes_s2c),0), COALESCE(sum(bytes_c2s),0),
+			COALESCE(sum(bytes_total),0),
+			COALESCE(sum(COALESCE(pkts_c2s,0)+COALESCE(pkts_s2c,0)),0),
+			count(*), 0::bigint, 0::bigint, 0::bigint, 0::bigint,
+			0::bigint, count(*) OVER ()
+		FROM flow_events
+		WHERE %s
+		GROUP BY %s
+		ORDER BY %s %s, key ASC
+		LIMIT $%d OFFSET $%d`,
+		conf.keyExpr, conf.appIDExpr, labelExpr, strings.Join(conds, " AND "),
+		conf.groupExpr, orderExpr, orderDir, len(args)-1, len(args))
+
+	rows, err := s.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return TopResult{}, fmt.Errorf("Top 查询: %w", err)
+	}
+	defer rows.Close()
+	out := TopResult{Page: q.Page, Limit: q.Limit, Rows: []TopRow{}}
+	windowSec := q.To.Sub(q.From).Seconds()
+	for rows.Next() {
+		var r TopRow
+		var appID int64
+		var key string
+		if err := rows.Scan(&key, &appID, &r.Label, &r.AppCategory, &r.BytesIn, &r.BytesOut,
+			&r.BytesTotal, &r.Pkts, &r.Flows, &r.Hits, &r.ConnsMax, &r.RateInMax,
+			&r.RateOutMax, &r.Samples, &out.Total); err != nil {
+			return out, err
+		}
+		if windowSec > 0 {
+			r.AvgInBps = int64(float64(model.Deref(r.BytesIn)) * 8 / windowSec)
+			r.AvgOutBps = int64(float64(model.Deref(r.BytesOut)) * 8 / windowSec)
+		}
+		r.Key = key
+		r.AppID = appID
+		out.Rows = append(out.Rows, r)
+	}
+	return out, rows.Err()
+}
+
+// ---------------------------------------------------------------- 快照 Top（仅总览使用）
+
+// 快照预聚合按 app_top_n 截断；Overview 的仪表盘 Top 沿用该口径以保持
+// 与 KPI/趋势的快照来源一致。用户可点击进入 /top 查看 flow 全量排名。
 type dimConf struct {
 	kind    string
 	keyExpr string
@@ -81,10 +314,9 @@ var dimConfs = map[string]dimConf{
 	"domain": {kind: "domain", keyExpr: "domain", label: "domain", search: []string{"domain"}},
 	"peer":   {kind: "peer", keyExpr: "peer", label: "peer", search: []string{"peer"}},
 	"dev":    {kind: "dev", keyExpr: "dev", label: "dev", search: []string{"dev"}},
-	"port":   {kind: "port", keyExpr: "dport", label: "dport::text", search: nil},
 }
 
-func metricExpr(metric string) string {
+func snapshotMetricExpr(metric string) string {
 	switch metric {
 	case "bytes_in":
 		return "COALESCE(sum(bytes_in),0)"
@@ -100,13 +332,12 @@ func metricExpr(metric string) string {
 		return "COALESCE(max(conns_max),0)"
 	case "rate":
 		return "GREATEST(COALESCE(max(rate_in_max),0),COALESCE(max(rate_out_max),0))"
-	default: // bytes
+	default:
 		return "COALESCE(sum(bytes_total),0)"
 	}
 }
 
-// topSortExpr 只允许已知聚合列，避免把用户输入拼进 ORDER BY。
-func topSortExpr(field string) (string, bool) {
+func snapshotSortExpr(field string) (string, bool) {
 	switch field {
 	case "bytes_total", "bytes":
 		return "COALESCE(sum(bytes_total),0)", true
@@ -131,113 +362,10 @@ func topSortExpr(field string) (string, bool) {
 	}
 }
 
-// Top 执行服务端分页的 Top 查询。
-// topFlowDim 直接按 flow_events 的接口/国家/ISP 列聚合；这些维度没有预聚合，
-// 查询范围受前端 30 天限制。字段名来自固定白名单，不拼用户输入。
-func (s *Store) topFlowDim(ctx context.Context, q TopQuery, col string) (TopResult, error) {
-	if q.Page < 1 {
-		q.Page = 1
-	}
-	if q.Limit <= 0 {
-		q.Limit = 20
-	}
-	if q.Limit > 200 {
-		q.Limit = 200
-	}
-	colExpr := col
-	if col == "country" {
-		// appdpi 少数记录把 country 写成 “国家\t省\t市\t区县”，
-		// 聚合时取第一段，避免同一国家被拆成多行。
-		colExpr = "split_part(country, E'\t', 1)"
-	}
-	if col == "vlan" {
-		colExpr = "vlan::text"
-	}
-	args := []any{q.From, q.To}
-	conds := []string{"ts>=$1", "ts<$2"}
-	if q.Sender != "" {
-		args = append(args, q.Sender)
-		conds = append(conds, fmt.Sprintf("sender=$%d", len(args)))
-	}
-	if q.Search != "" {
-		args = append(args, "%"+q.Search+"%")
-		conds = append(conds, fmt.Sprintf(colExpr+" ILIKE $%d", len(args)))
-	}
-	if col == "country" {
-		// 公网国家才有意义；IANA/局域网/特殊地址不是真实国家，
-		// 不能靠“非空”把它们算进国家 Top。
-		conds = append(conds, "NULLIF(btrim(country),'') IS NOT NULL",
-			"country NOT IN ('IANA','局域网','IANA特殊地址')")
-	}
-	orderExpr := "sum(COALESCE(bytes_total,0))"
-	switch q.Sort {
-	case "bytes_in":
-		orderExpr = "sum(COALESCE(bytes_c2s,0))"
-	case "bytes_out":
-		orderExpr = "sum(COALESCE(bytes_s2c,0))"
-	case "pkts":
-		orderExpr = "sum(COALESCE(pkts_c2s,0)+COALESCE(pkts_s2c,0))"
-	case "flows":
-		orderExpr = "count(*)"
-	}
-	orderDir := "DESC"
-	if strings.EqualFold(q.Order, "asc") {
-		orderDir = "ASC"
-	}
-	args = append(args, q.Limit, (q.Page-1)*q.Limit)
-	sql := fmt.Sprintf(`SELECT COALESCE(NULLIF(`+colExpr+`,''),'未知') AS key,
-			0 AS app_id,
-			COALESCE(NULLIF(`+colExpr+`,''),'未知') AS label,
-			'' AS app_category,
-			COALESCE(sum(bytes_c2s),0), COALESCE(sum(bytes_s2c),0),
-			COALESCE(sum(bytes_total),0),
-			COALESCE(sum(COALESCE(pkts_c2s,0)+COALESCE(pkts_s2c,0)),0),
-			count(*), 0, 0, 0, 0, 0, count(*) OVER ()
-		FROM flow_events WHERE %s
-		GROUP BY 1 ORDER BY %s %s, key ASC LIMIT $%d OFFSET $%d`,
-		strings.Join(conds, " AND "), orderExpr, orderDir, len(args)-1, len(args))
-	rows, err := s.pool.Query(ctx, sql, args...)
-	if err != nil {
-		return TopResult{}, fmt.Errorf("流量维度聚合: %w", err)
-	}
-	defer rows.Close()
-	out := TopResult{Page: q.Page, Limit: q.Limit, Rows: []TopRow{}}
-	windowSec := q.To.Sub(q.From).Seconds()
-	for rows.Next() {
-		var r TopRow
-		var appID int64
-		var key string
-		if err := rows.Scan(&key, &appID, &r.Label, &r.AppCategory, &r.BytesIn, &r.BytesOut,
-			&r.BytesTotal, &r.Pkts, &r.Flows, &r.Hits, &r.ConnsMax, &r.RateInMax,
-			&r.RateOutMax, &r.Samples, &out.Total); err != nil {
-			return out, err
-		}
-		r.Key = key
-		if windowSec > 0 {
-			r.AvgInBps = int64(float64(model.Deref(r.BytesIn)) * 8 / windowSec)
-			r.AvgOutBps = int64(float64(model.Deref(r.BytesOut)) * 8 / windowSec)
-		}
-		out.Rows = append(out.Rows, r)
-	}
-	return out, rows.Err()
-}
-
-func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
-	switch q.Dim {
-	case "ifname":
-		return s.topFlowDim(ctx, q, "ifname")
-	case "country":
-		return s.topFlowDim(ctx, q, "country")
-	case "district":
-		return s.topFlowDim(ctx, q, "district")
-	case "isp":
-		return s.topFlowDim(ctx, q, "isp")
-	case "vlan":
-		return s.topFlowDim(ctx, q, "vlan")
-	}
+func (s *Store) topSnapshot(ctx context.Context, q TopQuery) (TopResult, error) {
 	conf, ok := dimConfs[q.Dim]
 	if !ok {
-		return TopResult{}, fmt.Errorf("未知维度 %q", q.Dim)
+		return TopResult{}, fmt.Errorf("未知快照维度 %q", q.Dim)
 	}
 	if q.Page < 1 {
 		q.Page = 1
@@ -276,8 +404,8 @@ func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 		conds = append(conds, "("+strings.Join(parts, " OR ")+")")
 	}
 
-	orderExpr := metricExpr(q.Metric)
-	if expr, ok := topSortExpr(q.Sort); ok {
+	orderExpr := snapshotMetricExpr(q.Metric)
+	if expr, ok := snapshotSortExpr(q.Sort); ok {
 		orderExpr = expr
 	}
 	orderDir := "DESC"
@@ -285,6 +413,7 @@ func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 		orderDir = "ASC"
 	}
 
+	args = append(args, q.Limit, (q.Page-1)*q.Limit)
 	sql := fmt.Sprintf(`SELECT %s AS key, %s AS app_id,
 			COALESCE(max(%s),'') AS label,
 			COALESCE(max(app_category),'') AS app_category,
@@ -299,12 +428,10 @@ func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 		ORDER BY %s %s, key ASC
 		LIMIT $%d OFFSET $%d`,
 		keySel, appIDExpr, conf.label, table, strings.Join(conds, " AND "), keyGroup,
-		orderExpr, orderDir, len(args)+1, len(args)+2)
-	args = append(args, q.Limit, (q.Page-1)*q.Limit)
-
+		orderExpr, orderDir, len(args)-1, len(args))
 	rows, err := s.pool.Query(ctx, sql, args...)
 	if err != nil {
-		return TopResult{}, fmt.Errorf("Top 查询: %w", err)
+		return TopResult{}, fmt.Errorf("快照 Top 查询: %w", err)
 	}
 	defer rows.Close()
 	out := TopResult{Page: q.Page, Limit: q.Limit, Rows: []TopRow{}}
@@ -326,7 +453,6 @@ func (s *Store) Top(ctx context.Context, q TopQuery) (TopResult, error) {
 		if conf.keyIsID {
 			r.AppID = appID
 		}
-		// app/domain 快照没有分方向字节，不能用 0 冒充“下行 0 字节”。
 		if conf.kind == "app" || conf.kind == "domain" {
 			r.BytesIn, r.BytesOut = nil, nil
 		}
@@ -519,7 +645,7 @@ func (s *Store) Overview(ctx context.Context, from, to time.Time, sender, dev st
 		dim  string
 		dest *[]TopRow
 	}{{"app", &out.TopApps}, {"domain", &out.TopDomains}, {"peer", &out.TopPeers}, {"dev", &out.TopDevs}} {
-		r, err := s.Top(ctx, TopQuery{Dim: spec.dim, Metric: "bytes", From: from, To: to,
+		r, err := s.topSnapshot(ctx, TopQuery{Dim: spec.dim, Metric: "bytes", From: from, To: to,
 			Sender: sender, Dev: dev, Page: 1, Limit: limit})
 		if err != nil {
 			return out, err
