@@ -5,8 +5,10 @@ import { useRouter } from "vue-router";
 import QueryForm from "@/components/QueryForm/index.vue";
 import PageInsight, { type InsightItem } from "@/components/PageInsight/index.vue";
 import {
+  getAssets,
   getDevices,
   getTop,
+  type AssetRow,
   type DeviceRow,
   type TopRow,
   type TopSortField
@@ -19,6 +21,7 @@ const router = useRouter();
 const loading = ref(false);
 const devices = ref<DeviceRow[]>([]);
 const rows = ref<TopRow[]>([]);
+const assets = ref<AssetRow[]>([]);
 const total = ref(0);
 const page = ref(1);
 const pageSize = ref(20);
@@ -34,6 +37,63 @@ const sortOrder = ref<"asc" | "desc">("desc");
 const senders = computed(() =>
   devices.value.map(item => ({ label: item.sender, value: item.sender }))
 );
+
+const assetsByDev = computed(() => {
+  const map = new Map<string, AssetRow>();
+  assets.value.forEach(asset => {
+    const existing = map.get(asset.dev);
+    if (!existing || asset.last_ts > existing.last_ts) {
+      map.set(asset.dev, asset);
+    }
+  });
+  return map;
+});
+
+function assetFor(row: TopRow): AssetRow | undefined {
+  return assetsByDev.value.get(row.key);
+}
+
+function hasAssetField(field: keyof AssetRow): boolean {
+  if (!rows.value.length) return false;
+  if (field === "inblacklist") {
+    return rows.value.some(row => assetFor(row)?.inblacklist === 1);
+  }
+  const filled = rows.value.filter(row => {
+    const value = assetFor(row)?.[field];
+    return value !== null && value !== undefined && value !== "";
+  }).length;
+  return filled / rows.value.length >= 0.2;
+}
+
+// 资产列按字段覆盖动态显示；把覆盖情况纳入 key，避免 VXE 在数据到达后
+// 追加列导致列顺序漂移。
+const assetColumnKey = computed(() =>
+  ["hostname", "mac", "vlan", "live", "inblacklist"]
+    .map(field => (hasAssetField(field as keyof AssetRow) ? "1" : "0"))
+    .join("")
+);
+
+function assetRate(row: TopRow, dir: "in" | "out"): number | undefined {
+  const asset = assetFor(row);
+  if (!asset) return undefined;
+  const rate60 = dir === "in" ? asset.in_bps_60s : asset.out_bps_60s;
+  const rate1 = dir === "in" ? asset.in_bps_1s : asset.out_bps_1s;
+  const legacy = dir === "in" ? asset.in_bps : asset.out_bps;
+  if (asset.rate_60s_valid === 1 && rate60 != null) return rate60;
+  if (asset.rate_1s_valid === 1 && rate1 != null) return rate1;
+  return legacy;
+}
+
+function assetOnline(asset?: AssetRow): string {
+  if (!asset || asset.live === undefined || asset.live === null) return "—";
+  if (asset.live !== 1) return "离线";
+  if (asset.online_ms == null) return "在线";
+  const sec = Math.floor(asset.online_ms / 1000);
+  if (sec < 60) return `在线 ${sec} 秒`;
+  if (sec < 3600) return `在线 ${Math.floor(sec / 60)} 分`;
+  if (sec < 86400) return `在线 ${Math.floor(sec / 3600)} 时`;
+  return `在线 ${Math.floor(sec / 86400)} 天`;
+}
 
 const pageInsights = computed<InsightItem[]>(() => {
   const list = rows.value;
@@ -81,22 +141,27 @@ async function loadDevices() {
 async function load() {
   loading.value = true;
   try {
-    const res = await getTop({
-      dim: "dev",
-      metric: "bytes",
-      from: range.value.from,
-      to: range.value.to,
-      sender: filters.sender,
-      search: filters.search,
-      page: page.value,
-      limit: pageSize.value,
-      sort: sortField.value || undefined,
-      order: sortField.value ? sortOrder.value : undefined
-    });
+    const [res, assetRes] = await Promise.all([
+      getTop({
+        dim: "dev",
+        metric: "bytes",
+        from: range.value.from,
+        to: range.value.to,
+        sender: filters.sender,
+        search: filters.search,
+        page: page.value,
+        limit: pageSize.value,
+        sort: sortField.value || undefined,
+        order: sortField.value ? sortOrder.value : undefined
+      }),
+      getAssets({ sender: filters.sender, limit: 500 }).catch(() => ({ rows: [] }))
+    ]);
     rows.value = res?.rows ?? [];
+    assets.value = assetRes?.rows ?? [];
     total.value = Number(res?.total ?? 0);
   } catch {
     rows.value = [];
+    assets.value = [];
     total.value = 0;
   } finally {
     loading.value = false;
@@ -166,6 +231,7 @@ onMounted(async () => {
       
       <div class="table-fill">
         <vxe-table
+          :key="assetColumnKey"
           :data="rows"
           :loading="loading"
           show-overflow
@@ -178,6 +244,24 @@ onMounted(async () => {
           @cell-click="params => openDetail(params.row)"
         >
           <vxe-column field="key" title="内网 IP" min-width="180" />
+          <vxe-column v-if="hasAssetField('hostname')" title="主机名" min-width="150">
+            <template #default="{ row }">{{ assetFor(row)?.hostname || "—" }}</template>
+          </vxe-column>
+          <vxe-column v-if="hasAssetField('mac')" title="MAC" width="150">
+            <template #default="{ row }">{{ assetFor(row)?.mac || "—" }}</template>
+          </vxe-column>
+          <vxe-column v-if="hasAssetField('vlan')" title="VLAN" width="80" align="right">
+            <template #default="{ row }">{{ assetFor(row)?.vlan ?? "—" }}</template>
+          </vxe-column>
+          <vxe-column v-if="hasAssetField('live')" title="资产状态" width="120">
+            <template #default="{ row }">{{ assetOnline(assetFor(row)) }}</template>
+          </vxe-column>
+          <vxe-column v-if="hasAssetField('inblacklist')" title="黑名单" width="80" align="center">
+            <template #default="{ row }">
+              <el-tag v-if="assetFor(row)?.inblacklist === 1" type="danger" size="small">是</el-tag>
+              <span v-else>—</span>
+            </template>
+          </vxe-column>
           <vxe-column field="bytes_total" title="总流量" align="right" width="130" sortable>
             <template #default="{ row }">{{ formatBytes(row.bytes_total) }}</template>
           </vxe-column>
@@ -186,6 +270,16 @@ onMounted(async () => {
           </vxe-column>
           <vxe-column field="bytes_out" title="上行" align="right" width="130" sortable>
             <template #default="{ row }">{{ formatBytes(row.bytes_out) }}</template>
+          </vxe-column>
+          <vxe-column title="当前下行" align="right" width="110">
+            <template #default="{ row }">
+              {{ assetRate(row, "in") != null ? formatRate(assetRate(row, "in")) : "—" }}
+            </template>
+          </vxe-column>
+          <vxe-column title="当前上行" align="right" width="110">
+            <template #default="{ row }">
+              {{ assetRate(row, "out") != null ? formatRate(assetRate(row, "out")) : "—" }}
+            </template>
           </vxe-column>
           <vxe-column field="pkts" title="包数" align="right" width="100" sortable>
             <template #default="{ row }">{{ formatNumber(row.pkts) }}</template>

@@ -10,8 +10,11 @@ import {
   createSavedView,
   exportCSV,
   getDevices,
+  getPeerStructure,
   getTop,
   type DeviceRow,
+  type PeerStructureResult,
+  type PeerStructureRow,
   type TopDim,
   type TopMetric,
   type TopRow,
@@ -36,9 +39,11 @@ const queryText = (key: string): string => {
 const loading = ref(false);
 const devices = ref<DeviceRow[]>([]);
 const rows = ref<TopRow[]>([]);
-// 应用/域名维度没有方向字段，避免渲染两列全空。
-const hasDirection = computed(() =>
-  rows.value.some(row => row.bytes_in !== undefined || row.bytes_out !== undefined)
+const peerSummary = ref<PeerStructureResult | null>(null);
+// 应用/域名维度没有方向字段；其余维度按维度本身决定列是否存在，
+// 避免依赖首屏数据导致 VXE 动态列顺序漂移。
+const hasDirection = computed(
+  () => filters.dim !== "app" && filters.dim !== "domain"
 );
 
 const pageInsights = computed<InsightItem[]>(() => {
@@ -46,6 +51,35 @@ const pageInsights = computed<InsightItem[]>(() => {
   const pageTotal = list.reduce((sum, row) => sum + Number(row.bytes_total ?? 0), 0);
   const first = list[0];
   const firstShare = pageTotal ? (Number(first?.bytes_total ?? 0) / pageTotal) * 100 : 0;
+  if (filters.dim === "peer" && peerSummary.value) {
+    const p = peerSummary.value;
+    return [
+      {
+        label: "对端数",
+        value: formatNumber(p.peers),
+        hint: `${formatNumber(p.total_flows)} 条流 · 窗口聚合`,
+        color: "var(--rp-c1)"
+      },
+      {
+        label: "Top1 集中度",
+        value: `${p.top1_share.toFixed(1)}%`,
+        hint: `Top5 ${p.top5_share.toFixed(1)}% · Top10 ${p.top10_share.toFixed(1)}%`,
+        color: "var(--rp-c4)"
+      },
+      {
+        label: "总流量",
+        value: formatBytes(p.total_bytes),
+        hint: "窗口内对端聚合",
+        color: "var(--rp-c2)"
+      },
+      {
+        label: "下行占比",
+        value: `${p.in_pct.toFixed(1)}%`,
+        hint: `上行 ${(100 - p.in_pct).toFixed(1)}%`,
+        color: "var(--rp-foam)"
+      }
+    ];
+  }
   return [
     {
       label: "当前页总流量",
@@ -152,26 +186,63 @@ async function loadDevices() {
 async function loadTop() {
   loading.value = true;
   try {
-    const res = await getTop({
-      dim: filters.dim,
-      metric: filters.metric,
-      from: range.value.from,
-      to: range.value.to,
-      sender: filters.sender,
-      search: filters.search,
-      page: page.value,
-      limit: pageSize.value,
-      sort: sortField.value || undefined,
-      order: sortField.value ? sortOrder.value : undefined
+    const peerRequest =
+      filters.dim === "peer"
+        ? getPeerStructure({
+            from: range.value.from,
+            to: range.value.to,
+            sender: filters.sender,
+            limit: 500
+          })
+        : Promise.resolve(null);
+    const [res, peer] = await Promise.all([
+      getTop({
+        dim: filters.dim,
+        metric: filters.metric,
+        from: range.value.from,
+        to: range.value.to,
+        sender: filters.sender,
+        search: filters.search,
+        page: page.value,
+        limit: pageSize.value,
+        sort: sortField.value || undefined,
+        order: sortField.value ? sortOrder.value : undefined
+      }),
+      peerRequest
+    ]);
+    peerSummary.value = peer;
+    const peerMap = new Map<string, PeerStructureRow>(
+      (peer?.rows ?? []).map((row): [string, PeerStructureRow] => [row.peer, row])
+    );
+    rows.value = (res?.rows ?? []).map(row => {
+      const meta = filters.dim === "peer" ? peerMap.get(row.key) : undefined;
+      if (!meta) return row;
+      return {
+        ...row,
+        country: meta.country,
+        province: meta.province,
+        city: meta.city,
+        isp: meta.isp,
+        geo_iso: meta.geo_iso,
+        devices: meta.devices,
+        share: meta.share,
+        in_pct: meta.in_pct
+      };
     });
-    rows.value = res?.rows ?? [];
     total.value = Number(res?.total ?? 0);
   } catch {
     rows.value = [];
+    peerSummary.value = null;
     total.value = 0;
   } finally {
     loading.value = false;
   }
+}
+
+function peerGeoLabel(row: TopRow): string {
+  const region = [row.country, row.province, row.city].filter(Boolean).join(" / ");
+  const isp = row.isp ? ` · ${row.isp}` : "";
+  return `${region || row.geo_iso || "—"}${isp}`;
 }
 
 function search() {
@@ -384,6 +455,7 @@ onMounted(async () => {
 
       <div class="table-fill">
       <vxe-table
+        :key="filters.dim"
         :data="rows"
         :loading="loading"
         show-overflow
@@ -414,6 +486,20 @@ onMounted(async () => {
           title="分类"
           width="130"
         />
+        <vxe-column
+          v-if="filters.dim === 'peer'"
+          title="归属 / 运营商"
+          min-width="190"
+        >
+          <template #default="{ row }">{{ peerGeoLabel(row) }}</template>
+        </vxe-column>
+        <vxe-column
+          v-if="filters.dim === 'peer'"
+          field="devices"
+          title="设备数"
+          width="90"
+          align="right"
+        />
         <vxe-column field="bytes_in" title="下行" width="120" align="right" sortable v-if="hasDirection">
           <template #default="{ row }">{{ formatBytes(row.bytes_in) }}</template>
         </vxe-column>
@@ -422,6 +508,24 @@ onMounted(async () => {
         </vxe-column>
         <vxe-column field="bytes_total" title="总流量" width="130" align="right" sortable>
           <template #default="{ row }">{{ formatBytes(row.bytes_total) }}</template>
+        </vxe-column>
+        <vxe-column
+          v-if="filters.dim === 'peer'"
+          field="share"
+          title="窗口占比"
+          width="105"
+          align="right"
+        >
+          <template #default="{ row }">{{ row.share != null ? `${row.share.toFixed(2)}%` : "—" }}</template>
+        </vxe-column>
+        <vxe-column
+          v-if="filters.dim === 'peer'"
+          field="in_pct"
+          title="下行占比"
+          width="105"
+          align="right"
+        >
+          <template #default="{ row }">{{ row.in_pct != null ? `${row.in_pct.toFixed(1)}%` : "—" }}</template>
         </vxe-column>
         <vxe-column field="pkts" title="包数" width="100" align="right" sortable>
           <template #default="{ row }">{{ formatNumber(row.pkts) }}</template>

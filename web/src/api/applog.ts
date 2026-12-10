@@ -95,6 +95,14 @@ export interface TopRow {
   avg_in_bps?: number;
   avg_out_bps?: number;
   samples?: number;
+  country?: string;
+  province?: string;
+  city?: string;
+  isp?: string;
+  geo_iso?: string;
+  devices?: number;
+  share?: number;
+  in_pct?: number;
 }
 
 export interface ProtocolRow {
@@ -807,7 +815,7 @@ export const getDeviceConcurrency = (params: {
     params: cleanParams(params)
   });
 
-/** 对端流量结构（GET /api/v1/peers/structure） */
+/** 对端聚合摘要（Top 对端维度使用，GET /api/v1/peers/structure） */
 export interface PeerStructureRow {
   peer: string;
   bytes_in: number;

@@ -47,13 +47,13 @@ const NAV_GROUPS = [
     key: "traffic",
     title: "流量观测",
     icon: "ep/trend-charts",
-    paths: ["/top", "/sessions", "/session-structure", "/peer-structure", "/traffic-intel", "/traffic"]
+    paths: ["/top", "/sessions", "/session-structure", "/traffic-intel", "/traffic"]
   },
   {
     key: "domain-device",
     title: "域名与设备",
     icon: "ep/monitor",
-    paths: ["/domain-intel", "/dns", "/dns-analysis", "/identification", "/devices", "/device-concurrency", "/behavior", "/assets"]
+    paths: ["/domain-intel", "/dns", "/dns-analysis", "/identification", "/devices", "/device-concurrency", "/behavior"]
   },
   {
     key: "governance",

@@ -49,15 +49,6 @@ export default {
       }
     },
     {
-      path: "/peer-structure",
-      name: "PeerStructure",
-      component: () => import("@/views/peerStructure/index.vue"),
-      meta: {
-        title: "对端流量结构",
-        icon: "ep/share"
-      }
-    },
-    {
       path: "/domain-intel",
       name: "DomainIntel",
       component: () => import("@/views/domainIntel/index.vue"),
@@ -145,15 +136,6 @@ export default {
       meta: {
         title: "设备并发基线",
         icon: "ep/timer"
-      }
-    },
-    {
-      path: "/assets",
-      name: "Assets",
-      component: () => import("@/views/assets/index.vue"),
-      meta: {
-        title: "设备资产",
-        icon: "ep/box"
       }
     },
     {
