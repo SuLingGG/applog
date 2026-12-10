@@ -261,13 +261,13 @@ onMounted(async () => {
           </vxe-column>
           <vxe-column field="dev" title="内网 IP" width="150" :show-overflow="false" />
           <vxe-column field="dst" title="目的" width="135" />
-          <vxe-column title="应用 / 域名" width="150">
+          <vxe-column title="应用 / 域名" min-width="200">
             <template #default="{ row }">
               <div class="cell-main">{{ appLabel(row) }}</div>
               <div class="cell-sub">{{ row.domain || "-" }}</div>
             </template>
           </vxe-column>
-          <vxe-column title="策略 / 规则" width="180">
+          <vxe-column title="策略 / 规则" min-width="220">
             <template #default="{ row }">
               <div class="cell-main">{{ row.policy_id ?? "-" }} · {{ row.rule_desc || row.desc || "-" }}</div>
               <div class="cell-sub">{{ row.sched || row.mode || "-" }} · {{ row.type || "-" }}</div>
@@ -278,7 +278,7 @@ onMounted(async () => {
               {{ formatBytes(Number(row.bytes_c2s ?? 0) + Number(row.bytes_s2c ?? 0)) }}
             </template>
           </vxe-column>
-          <vxe-column title="地区" width="130">
+          <vxe-column title="地区" min-width="160">
             <template #default="{ row }">
               {{ [row.country, row.province, row.city, row.district].filter(Boolean).join(" / ") || "-" }}
             </template>

@@ -516,23 +516,40 @@ body[layout="vertical"] .app-wrapper:not(.hideSidebar) {
   background: transparent;
 }
 
-/* 只保留 body-inner 的原生双轴滚动条；VXE 的虚拟/外观滚动条和
-   header-inner 的横向滚动条会形成“内外/左右两条”，统一隐藏。 */
+/* 只保留 VXE 的一套自绘滚动条：表格根节点不允许再溢出，
+   否则会对 fixed-right 表格再生成一条根级滚动条（最后冻结列下方那条）。
+   原生滚动条全部隐藏，滚动由 VXE 的 x/y handle 代理；body-inner 仍负责
+   实际滚动，mousewheel 和拖拽 handle 都可用。 */
+.vxe-table {
+  overflow: hidden !important;
+}
+
+.vxe-table--body-inner-wrapper {
+  overflow: scroll !important;
+  scrollbar-width: none !important;
+}
+
+.vxe-table--body-inner-wrapper::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 .vxe-table--scroll-x-virtual,
+.vxe-table--scroll-y-virtual,
 .vxe-table--scroll-x-wrapper,
+.vxe-table--scroll-y-wrapper,
 .vxe-table--scroll-x-handle,
+.vxe-table--scroll-y-handle,
 .vxe-table--scroll-x-space,
+.vxe-table--scroll-y-space,
 .vxe-table--scroll-x-handle-appearance,
+.vxe-table--scroll-y-handle-appearance,
 .vxe-table--scroll-x-left-corner,
 .vxe-table--scroll-x-right-corner,
-.vxe-table--scroll-y-virtual,
-.vxe-table--scroll-y-wrapper,
-.vxe-table--scroll-y-handle,
-.vxe-table--scroll-y-space,
-.vxe-table--scroll-y-handle-appearance,
 .vxe-table--scroll-y-top-corner,
 .vxe-table--scroll-y-bottom-corner {
-  display: none !important;
+  display: block !important;
 }
 
 .vxe-table--header-inner-wrapper {
@@ -544,6 +561,13 @@ body[layout="vertical"] .app-wrapper:not(.hideSidebar) {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
+}
+
+/* 小卡片表格的底部要给 VXE 横向滚动条留出完整高度，否则卡片圆角
+   会裁掉滚动条下半部分（DNS 解析分析、识别覆盖等 250/300px 卡片）。 */
+.el-card.panel .table-fill {
+  box-sizing: border-box;
+  padding-bottom: 14px;
 }
 
 .fixed-header .navbar .breadcrumb-container {

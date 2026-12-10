@@ -44,6 +44,8 @@ export interface AssetRow {
   rate_1s_valid?: number;
   rate_60s_valid?: number;
   last_ts: string;
+  /** 最近 24h 内最后一条 flow 时间；仅用于在线判定辅助。 */
+  last_flow_ts?: string;
 }
 
 export const getAssets = (params: { sender?: string; search?: string; limit?: number }) =>

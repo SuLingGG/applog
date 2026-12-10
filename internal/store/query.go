@@ -1347,6 +1347,9 @@ type AssetRow struct {
 	Rate1sValid  *int      `json:"rate_1s_valid,omitempty"`
 	Rate60sValid *int      `json:"rate_60s_valid,omitempty"`
 	LastTS       time.Time `json:"last_ts"`
+	// LastFlowTS 是最近 24h 内该设备最后一条 flow 的时间；用于在采集端
+	// live 状态滞后/缺失时判断“近期是否真的有流量”，不参与累计流量口径。
+	LastFlowTS *time.Time `json:"last_flow_ts,omitempty"`
 }
 
 // Assets 返回设备资产列表；search 匹配 IP/主机名/MAC。
@@ -1389,5 +1392,46 @@ func (s *Store) Assets(ctx context.Context, sender, search string, limit int) ([
 		}
 		out = append(out, a)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	if len(out) == 0 {
+		return out, nil
+	}
+	// 批量补最近一次 flow，避免逐设备 N+1 查询。这里只做状态辅助：
+	// 查询失败不应让资产列表整体 500，前端会退回到 live/conns/rate 判定。
+	devs := make([]string, 0, len(out))
+	seen := make(map[string]struct{}, len(out))
+	for _, a := range out {
+		if _, ok := seen[a.Dev]; ok {
+			continue
+		}
+		seen[a.Dev] = struct{}{}
+		devs = append(devs, a.Dev)
+	}
+	lastFlow := make(map[string]time.Time, len(devs))
+	frows, ferr := s.pool.Query(ctx, `SELECT dev, max(ts) FROM flow_events
+		WHERE dev = ANY($1::text[]) AND ts >= now() - interval '24 hours'
+		GROUP BY dev`, devs)
+	if ferr == nil {
+		for frows.Next() {
+			var dev string
+			var ts time.Time
+			if err := frows.Scan(&dev, &ts); err != nil {
+				break
+			}
+			lastFlow[dev] = ts
+		}
+		frows.Close()
+	}
+	if len(lastFlow) > 0 {
+		for i := range out {
+			if ts, ok := lastFlow[out[i].Dev]; ok {
+				t := ts
+				out[i].LastFlowTS = &t
+			}
+		}
+	}
+	return out, nil
 }

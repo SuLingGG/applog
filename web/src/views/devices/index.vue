@@ -1,5 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
+import {
+  CircleCheckFilled,
+  CircleCloseFilled,
+  InfoFilled,
+  QuestionFilled
+} from "@element-plus/icons-vue";
 import AppPager from "@/components/AppPager/index.vue";
 import { useRouter } from "vue-router";
 import QueryForm from "@/components/QueryForm/index.vue";
@@ -88,15 +94,134 @@ function snapshotAvailable(row: TopRow): boolean {
   return Number(row.samples ?? 0) > 0;
 }
 
-function assetOnline(asset?: AssetRow): string {
-  if (!asset || asset.live === undefined || asset.live === null) return "—";
-  if (asset.live !== 1) return "离线";
-  if (asset.online_ms == null) return "在线";
-  const sec = Math.floor(asset.online_ms / 1000);
-  if (sec < 60) return `在线 ${sec} 秒`;
-  if (sec < 3600) return `在线 ${Math.floor(sec / 60)} 分`;
-  if (sec < 86400) return `在线 ${Math.floor(sec / 3600)} 时`;
-  return `在线 ${Math.floor(sec / 86400)} 天`;
+type AssetStatusKind = "online" | "offline" | "unknown";
+
+interface AssetStatus {
+  kind: AssetStatusKind;
+  label: string;
+  reason: string;
+  tagType: "success" | "info" | "warning";
+}
+
+const SNAPSHOT_STALE_MS = 5 * 60 * 1000;
+const FLOW_FRESH_MS = 5 * 60 * 1000;
+
+function timestampMs(value?: string): number | null {
+  if (!value) return null;
+  const ms = new Date(value).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function onlineDuration(ms?: number): string {
+  if (ms == null) return "";
+  const sec = Math.floor(ms / 1000);
+  if (sec < 60) return `${sec} 秒`;
+  if (sec < 3600) return `${Math.floor(sec / 60)} 分`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} 时`;
+  return `${Math.floor(sec / 86400)} 天`;
+}
+
+/**
+ * 在线判定不把 live=0 直接等同于离线：
+ * - live=1 是采集端迟滞判定的权威在线信号；
+ * - appdpi 某些版本/时刻 live 会滞后，活跃连接、有效 60s/1s 速率、
+ *   最近一条 flow 都是“设备确实还在产生流量”的独立证据；
+ * - last_ts 是资产快照更新时间，不是活动时间；快照过期时显示未知而不是离线；
+ * - online_ms 是累计在线时长，不能拿来判断“此刻在线”。
+ */
+function computeAssetStatus(asset: AssetRow | undefined): AssetStatus {
+  if (!asset) {
+    return { kind: "unknown", label: "未知", reason: "没有该设备的资产快照", tagType: "warning" };
+  }
+  const snapshotMs = timestampMs(asset.last_ts);
+  const now = Date.now();
+  if (snapshotMs == null) {
+    return { kind: "unknown", label: "未知", reason: "资产快照缺少更新时间", tagType: "warning" };
+  }
+  const snapshotAge = now - snapshotMs;
+  if (snapshotAge > SNAPSHOT_STALE_MS) {
+    return {
+      kind: "unknown",
+      label: "未知",
+      reason: `资产快照已 ${onlineDuration(snapshotAge)} 未更新，无法判断当前状态`,
+      tagType: "warning"
+    };
+  }
+
+  const duration = onlineDuration(asset.online_ms);
+  if (asset.live === 1) {
+    return {
+      kind: "online",
+      label: "在线",
+      reason: `采集端 live=1${duration ? `；累计在线 ${duration}` : ""}`,
+      tagType: "success"
+    };
+  }
+  if ((asset.conns ?? 0) > 0) {
+    return {
+      kind: "online",
+      label: "在线",
+      reason: `活跃连接 ${formatNumber(asset.conns)}，采集端 live 可能滞后${duration ? `；累计在线 ${duration}` : ""}`,
+      tagType: "success"
+    };
+  }
+  const rate60 =
+    asset.rate_60s_valid === 1 &&
+    ((asset.in_bps_60s ?? 0) > 0 || (asset.out_bps_60s ?? 0) > 0);
+  const rate1 =
+    asset.rate_1s_valid === 1 &&
+    ((asset.in_bps_1s ?? 0) > 0 || (asset.out_bps_1s ?? 0) > 0);
+  if (rate60 || rate1) {
+    return {
+      kind: "online",
+      label: "在线",
+      reason: `${rate60 ? "近 60 秒" : "近 1 秒"}有有效流量${duration ? `；累计在线 ${duration}` : ""}`,
+      tagType: "success"
+    };
+  }
+  const flowMs = timestampMs(asset.last_flow_ts);
+  if (flowMs != null && now - flowMs <= FLOW_FRESH_MS) {
+    return {
+      kind: "online",
+      label: "在线",
+      reason: `近 ${Math.max(1, Math.ceil((now - flowMs) / 60000))} 分钟有 flow${duration ? `；累计在线 ${duration}` : ""}`,
+      tagType: "success"
+    };
+  }
+
+  if (asset.live === 0) {
+    return {
+      kind: "offline",
+      label: "离线",
+      reason: "live=0，且当前无活跃连接、有效速率或近 5 分钟 flow",
+      tagType: "info"
+    };
+  }
+  return {
+    kind: "unknown",
+    label: "未知",
+    reason: "缺少 live 状态，且没有活跃连接/近期流量证据",
+    tagType: "warning"
+  };
+}
+
+const assetStatuses = computed(() => {
+  const map = new Map<string, AssetStatus>();
+  assetsByDev.value.forEach(asset => {
+    map.set(asset.dev, computeAssetStatus(asset));
+  });
+  return map;
+});
+
+function assetStatus(row: TopRow): AssetStatus {
+  return (
+    assetStatuses.value.get(row.key) ?? {
+      kind: "unknown",
+      label: "未知",
+      reason: "没有该设备的资产快照",
+      tagType: "warning"
+    }
+  );
 }
 
 const pageInsights = computed<InsightItem[]>(() => {
@@ -231,6 +356,15 @@ onMounted(async () => {
 
     <PageInsight :items="pageInsights" />
 
+    <div class="asset-status-note">
+      <el-icon><InfoFilled /></el-icon>
+      <span>
+        在线判定：live=1、活跃连接 &gt; 0、近 60 秒有效流量、近 5 分钟有 flow，任一成立即在线；
+        live=0 不直接等于离线。资产快照超过 5 分钟未更新显示“未知”而不是“离线”；
+        online_ms 是累计在线时长，不作为当前在线依据。
+      </span>
+    </div>
+
     <el-card shadow="never" class="table-card">
       
       <div class="table-fill">
@@ -257,8 +391,17 @@ onMounted(async () => {
           <vxe-column v-if="hasAssetField('vlan')" title="VLAN" width="80" align="right">
             <template #default="{ row }">{{ assetFor(row)?.vlan ?? "—" }}</template>
           </vxe-column>
-          <vxe-column v-if="hasAssetField('live')" title="资产状态" width="120">
-            <template #default="{ row }">{{ assetOnline(assetFor(row)) }}</template>
+          <vxe-column v-if="hasAssetField('live')" title="资产状态" width="150">
+            <template #default="{ row }">
+              <el-tooltip :content="assetStatus(row).reason" placement="top">
+                <el-tag :type="assetStatus(row).tagType" size="small" effect="light">
+                  <el-icon v-if="assetStatus(row).kind === 'online'"><CircleCheckFilled /></el-icon>
+                  <el-icon v-else-if="assetStatus(row).kind === 'offline'"><CircleCloseFilled /></el-icon>
+                  <el-icon v-else><QuestionFilled /></el-icon>
+                  {{ assetStatus(row).label }}
+                </el-tag>
+              </el-tooltip>
+            </template>
           </vxe-column>
           <vxe-column v-if="hasAssetField('inblacklist')" title="黑名单" width="80" align="center">
             <template #default="{ row }">
@@ -379,5 +522,29 @@ onMounted(async () => {
 .pager-wrap {
   padding: 10px 0;
   border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.asset-status-note {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--app-text-secondary);
+  background: var(--rp-overlay);
+  border: 1px solid var(--rp-line);
+  border-radius: 8px;
+}
+
+.asset-status-note .el-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--el-color-warning);
+}
+
+.asset-status-note span {
+  min-width: 0;
 }
 </style>

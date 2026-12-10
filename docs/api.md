@@ -201,7 +201,9 @@ tcp_state/rulepack`；历史行缺失字段为 null 或省略。
 
 参数：`sender`、`search`（IP/主机名/MAC 模糊）、`limit`（默认 500，最大 2000）。
 返回 `dev, hostname, mac, bridge, vendor, vlan, ipver, inblacklist, online_ms, live,
-conns, in_bytes, out_bytes, in_bps, out_bps, last_ts`；缺失字段为 `null`，不补零。
+conns, in_bytes, out_bytes, in_bps, out_bps, last_ts, last_flow_ts`；缺失字段为 `null`，
+不补零。`last_flow_ts` 是最近 24h 内该设备最后一条 flow 的时间，仅用于在线判定辅助，
+不参与累计流量/排名口径。
 
 `GET /api/v1/devices` → `{"rows":[{"sender":"...","schema_version":2,"engine":"1.0.0",
 "rulepack":"...","app_top_n":8,"geoip":"...","sampling":{...},

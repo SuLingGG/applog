@@ -47,3 +47,39 @@ func TestIntegrationDeviceAssets(t *testing.T) {
 		t.Fatalf("资产应取最新累计值: %+v", a)
 	}
 }
+
+// TestIntegrationAssetLastFlow 覆盖内网设备在线判定的辅助字段：
+// 即使采集端 live=0，只要设备最近有 flow，Assets 也必须给出 last_flow_ts。
+func TestIntegrationAssetLastFlow(t *testing.T) {
+	st := testStore(t)
+	defer st.Close()
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	live := 0
+	ipEnv := model.Envelope{V: 1, T: "ip", Seq: 1, TS: now.Unix(), Sender: "s1", Boot: 1}
+	ipRec := &model.Record{Envelope: ipEnv, Kind: model.TypeIP, IP: &model.IP{
+		Envelope: ipEnv, Dev: "10.9.8.7", Live: &live, OnlineMs: model.Int64Ptr(120000),
+	}}
+	if _, err := st.Ingest(ctx, []*model.Record{ipRec}, nil, BatchMeta{ReceivedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	flowEnv := model.Envelope{V: 1, T: "flow", Seq: 2, TS: now.Unix(), Sender: "s1", Boot: 1}
+	bytes := int64(1024)
+	flowRec := &model.Record{Envelope: flowEnv, Kind: model.TypeFlow, Flow: &model.Flow{
+		Envelope: flowEnv, Dev: "10.9.8.7", Peer: "1.1.1.1",
+		BytesC2S: &bytes, BytesS2C: &bytes, BytesTotal: &bytes,
+	}}
+	if _, err := st.Ingest(ctx, []*model.Record{flowRec}, nil, BatchMeta{ReceivedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := st.Assets(ctx, "", "10.9.8.7", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].LastFlowTS == nil {
+		t.Fatalf("应返回 last_flow_ts: %+v", rows)
+	}
+	if delta := now.Sub(*rows[0].LastFlowTS); delta < 0 || delta > time.Minute {
+		t.Fatalf("last_flow_ts 偏差过大: %v", delta)
+	}
+}
