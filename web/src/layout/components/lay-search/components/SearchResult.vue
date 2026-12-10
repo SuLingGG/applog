@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Props } from "../types";
 import { useResizeObserver } from "@pureadmin/utils";
-import { useEpThemeStoreHook } from "@/store/modules/epTheme";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { ref, computed, getCurrentInstance, onMounted } from "vue";
 import EnterOutlined from "@/assets/svg/enter_outlined.svg?component";
@@ -19,11 +18,11 @@ const props = withDefaults(defineProps<Props>(), {});
 
 const itemStyle = computed(() => {
   return item => {
+    const selected = item?.path === active.value;
     return {
-      background:
-        item?.path === active.value ? useEpThemeStoreHook().epThemeColor : "",
-      color: item.path === active.value ? "#fff" : "",
-      fontSize: item.path === active.value ? "16px" : "14px"
+      background: selected ? "var(--rp-hl-low)" : "",
+      color: selected ? "var(--rp-text)" : "",
+      fontSize: "14px"
     };
   };
 });
@@ -74,39 +73,81 @@ defineExpose({ handleScroll });
       v-for="(item, index) in options"
       :key="item.path"
       :ref="'resultItemRef' + index"
-      class="result-item dark:bg-[#1d1d1d]"
+      class="result-item"
+      :class="{ 'is-active': item.path === active }"
       :style="itemStyle(item)"
       @click="handleTo"
       @mouseenter="handleMouse(item)"
     >
-      <component :is="useRenderIcon(item.meta?.icon)" />
+      <span class="result-item__icon">
+        <component :is="useRenderIcon(item.meta?.icon)" />
+      </span>
       <span class="result-item-title">
         {{ item.meta?.title }}
       </span>
-      <EnterOutlined />
+      <EnterOutlined class="result-item__enter" />
     </div>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .result {
-  padding-bottom: 12px;
+  padding: 2px 0 6px;
 
   &-item {
     display: flex;
     align-items: center;
-    height: 56px;
-    padding: 14px;
-    margin-top: 8px;
+    height: 44px;
+    padding: 0 12px;
+    margin-top: 4px;
     cursor: pointer;
-    border: 0.1px solid #ccc;
-    border-radius: 4px;
-    transition: font-size 0.16s;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease;
+
+    &:hover,
+    &.is-active {
+      background: var(--rp-hl-low);
+      border-color: var(--rp-line);
+    }
+
+    &__icon {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      margin-right: 10px;
+      color: var(--rp-subtle);
+    }
+
+    &__icon :deep(svg) {
+      width: 17px;
+      height: 17px;
+    }
 
     &-title {
       display: flex;
       flex: 1;
-      margin-left: 5px;
+      font-size: 13px;
+      color: var(--rp-text);
+    }
+
+    &__enter {
+      flex: 0 0 auto;
+      width: 18px;
+      height: 18px;
+      color: var(--rp-muted);
+      opacity: 0;
+    }
+
+    &:hover &__enter,
+    &.is-active &__enter {
+      opacity: 1;
     }
   }
 }

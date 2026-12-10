@@ -33,12 +33,12 @@ function handleDelete(item) {
   <IconifyIconOffline
     v-show="item.type === 'history'"
     :icon="StarIcon"
-    class="w-[18px] h-[18px] mr-2 hover:text-[#d7d5d4]"
+    class="history-icon history-icon--star"
     @click.stop="handleCollect(item)"
   />
   <IconifyIconOffline
     :icon="CloseIcon"
-    class="w-[18px] h-[18px] hover:text-[#d7d5d4] cursor-pointer"
+    class="history-icon history-icon--delete"
     @click.stop="handleDelete(item)"
   />
 </template>
@@ -47,6 +47,20 @@ function handleDelete(item) {
 .history-item-title {
   display: flex;
   flex: 1;
-  margin-left: 5px;
+  margin-left: 10px;
+}
+
+.history-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-left: 8px;
+  color: var(--rp-muted);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.history-icon:hover {
+  color: var(--rp-text);
 }
 </style>

@@ -272,36 +272,44 @@ onKeyStroke("ArrowDown", handleDown);
 <template>
   <el-dialog
     v-model="show"
-    top="5vh"
-    class="pure-search-dialog"
+    top="10vh"
+    class="pure-search-dialog app-search-dialog"
     :show-close="false"
-    :width="device === 'mobile' ? '80vw' : '40vw'"
+    :width="device === 'mobile' ? 'calc(100vw - 24px)' : '560px'"
     :before-close="handleClose"
-    :style="{
-      borderRadius: '6px'
-    }"
     append-to-body
     @opened="inputRef.focus()"
     @closed="inputRef.blur()"
   >
-    <el-input
-      ref="inputRef"
-      v-model="keyword"
-      size="large"
-      clearable
-      placeholder="搜索页面 / 菜单（支持拼音）"
-      @input="handleSearch"
-    >
-      <template #prefix>
-        <IconifyIconOffline
-          :icon="SearchIcon"
-          class="text-primary w-[24px] h-[24px]"
-        />
-      </template>
-    </el-input>
+    <div class="search-box">
+      <el-input
+        ref="inputRef"
+        v-model="keyword"
+        class="search-input"
+        size="large"
+        clearable
+        placeholder="搜索页面 / 菜单（支持拼音）"
+        @input="handleSearch"
+      >
+        <template #prefix>
+          <IconifyIconOffline :icon="SearchIcon" class="search-input__icon" />
+        </template>
+      </el-input>
+      <kbd class="search-box__esc">ESC</kbd>
+    </div>
     <div class="search-content">
-      <el-scrollbar ref="scrollbarRef" max-height="calc(90vh - 140px)">
-        <el-empty v-if="showEmpty" description="暂无搜索结果" />
+      <el-scrollbar ref="scrollbarRef" max-height="calc(80vh - 160px)">
+        <div v-if="showEmpty" class="search-empty">
+          <div class="search-empty__icon">
+            <IconifyIconOffline :icon="SearchIcon" />
+          </div>
+          <p class="search-empty__title">
+            {{ keyword ? "没有匹配的页面" : "输入页面或菜单名称" }}
+          </p>
+          <p class="search-empty__hint">
+            {{ keyword ? "换个关键词，或试试拼音首字母" : "支持中文、拼音与 Ctrl K 快速唤起" }}
+          </p>
+        </div>
         <SearchHistory
           v-if="showSearchHistory"
           ref="historyRef"
@@ -321,14 +329,95 @@ onKeyStroke("ArrowDown", handleDown);
         />
       </el-scrollbar>
     </div>
-    <template #footer>
-      <SearchFooter :total="resultOptions.length" />
-    </template>
+    <SearchFooter :total="resultOptions.length" />
   </el-dialog>
 </template>
 
 <style lang="scss" scoped>
+.search-box {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--rp-line);
+}
+
+.search-box :deep(.search-input .el-input__wrapper) {
+  min-height: 44px;
+  padding: 0 12px;
+  background: var(--rp-overlay);
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px transparent inset !important;
+}
+
+.search-box :deep(.search-input .el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px var(--rp-pine) inset !important;
+}
+
+.search-box :deep(.search-input .el-input__inner) {
+  height: 42px;
+  font-size: 15px;
+}
+
+.search-box :deep(.search-input__icon) {
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+  color: var(--rp-pine);
+}
+
+.search-box__esc {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  color: var(--rp-subtle);
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-line);
+  border-radius: 5px;
+  font-family: var(--rp-font-mono);
+  font-size: 10px;
+  line-height: 1;
+}
+
 .search-content {
-  margin-top: 12px;
+  padding: 10px 12px 14px;
+}
+
+.search-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 26px 16px;
+  text-align: center;
+}
+
+.search-empty__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 12px;
+  color: var(--rp-subtle);
+  background: var(--rp-overlay);
+  border-radius: 50%;
+}
+
+.search-empty__icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.search-empty__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rp-text);
+}
+
+.search-empty__hint {
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--rp-subtle);
 }
 </style>

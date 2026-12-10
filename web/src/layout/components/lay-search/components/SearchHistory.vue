@@ -2,7 +2,6 @@
 import Sortable from "sortablejs";
 import SearchHistoryItem from "./SearchHistoryItem.vue";
 import type { optionsItem, dragItem, Props } from "../types";
-import { useEpThemeStoreHook } from "@/store/modules/epTheme";
 import { useResizeObserver, isArray, delay } from "@pureadmin/utils";
 import { ref, watch, nextTick, computed, getCurrentInstance } from "vue";
 
@@ -25,19 +24,19 @@ const props = withDefaults(defineProps<Props>(), {});
 
 const itemStyle = computed(() => {
   return item => {
+    const selected = item?.path === active.value;
     return {
-      background:
-        item?.path === active.value ? useEpThemeStoreHook().epThemeColor : "",
-      color: item.path === active.value ? "#fff" : "",
-      fontSize: item.path === active.value ? "16px" : "14px"
+      background: selected ? "var(--rp-hl-low)" : "",
+      color: selected ? "var(--rp-text)" : "",
+      fontSize: "14px"
     };
   };
 });
 
 const titleStyle = computed(() => {
   return {
-    color: useEpThemeStoreHook().epThemeColor,
-    fontWeight: 500
+    color: "var(--rp-subtle)",
+    fontWeight: 600
   };
 });
 
@@ -141,12 +140,13 @@ defineExpose({ handleScroll });
 <template>
   <div ref="historyRef" class="history">
     <template v-if="historyList.length">
-      <div :style="titleStyle">搜索历史</div>
+      <div :style="titleStyle" class="history-group-title">搜索历史</div>
       <div
         v-for="(item, index) in historyList"
         :key="item.path"
         :ref="'historyItemRef' + index"
-        class="history-item dark:bg-[#1d1d1d]"
+        class="history-item"
+        :class="{ 'is-active': item.path === active }"
         :style="itemStyle(item)"
         @click="handleTo"
         @mouseenter="handleMouse(item)"
@@ -159,7 +159,7 @@ defineExpose({ handleScroll });
       </div>
     </template>
     <template v-if="collectList.length">
-      <div :style="titleStyle">
+      <div :style="titleStyle" class="history-group-title">
         {{ `收藏${collectList.length > 1 ? "（可拖拽排序）" : ""}` }}
       </div>
       <div class="collect-container">
@@ -167,7 +167,8 @@ defineExpose({ handleScroll });
           v-for="(item, index) in collectList"
           :key="item.path"
           :ref="'historyItemRef' + (index + historyList.length)"
-          class="history-item dark:bg-[#1d1d1d]"
+          class="history-item"
+          :class="{ 'is-active': item.path === active }"
           :style="itemStyle(item)"
           @click="handleTo"
           @mouseenter="handleMouse(item)"
@@ -181,18 +182,32 @@ defineExpose({ handleScroll });
 
 <style lang="scss" scoped>
 .history {
-  padding-bottom: 12px;
+  padding: 2px 0 6px;
+}
 
-  &-item {
-    display: flex;
-    align-items: center;
-    height: 56px;
-    padding: 14px;
-    margin: 8px auto 10px;
-    cursor: pointer;
-    border: 0.1px solid #ccc;
-    border-radius: 4px;
-    transition: font-size 0.16s;
+.history-group-title {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px;
+  margin-top: 4px;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover,
+  &.is-active {
+    background: var(--rp-hl-low);
+    border-color: var(--rp-line);
   }
 }
 </style>

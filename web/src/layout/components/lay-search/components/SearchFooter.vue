@@ -1,9 +1,5 @@
 <script setup lang="ts">
 import { useNav } from "@/layout/hooks/useNav";
-import MdiKeyboardEsc from "@/assets/svg/keyboard_esc.svg?component";
-import EnterOutlined from "@/assets/svg/enter_outlined.svg?component";
-import ArrowUpLine from "~icons/ri/arrow-up-line";
-import ArrowDownLine from "~icons/ri/arrow-down-line";
 
 withDefaults(defineProps<{ total?: number }>(), {
   total: 0
@@ -15,20 +11,20 @@ const { device } = useNav();
 <template>
   <div class="search-footer">
     <span class="search-footer-item">
-      <EnterOutlined class="icon" />
-      确认
+      <kbd>Enter</kbd>
+      <span>确认</span>
     </span>
     <span class="search-footer-item">
-      <IconifyIconOffline :icon="ArrowUpLine" class="icon" />
-      <IconifyIconOffline :icon="ArrowDownLine" class="icon" />
-      切换
+      <kbd>↑</kbd>
+      <kbd>↓</kbd>
+      <span>切换</span>
     </span>
     <span class="search-footer-item">
-      <MdiKeyboardEsc class="icon" />
-      关闭
+      <kbd>Esc</kbd>
+      <span>关闭</span>
     </span>
     <p v-if="device !== 'mobile' && total > 0" class="search-footer-total">
-      {{ `共 ${total} 项` }}
+      {{ `${total} 个结果` }}
     </p>
   </div>
 </template>
@@ -36,27 +32,42 @@ const { device } = useNav();
 <style lang="scss" scoped>
 .search-footer {
   display: flex;
-  color: var(--rp-text);
+  gap: 16px;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 16px;
+  color: var(--rp-subtle);
+  background: var(--rp-overlay);
+  border-top: 1px solid var(--rp-line);
+  font-size: 11px;
+}
 
-  .search-footer-item {
-    display: flex;
+.search-footer-item {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  white-space: nowrap;
+
+  kbd {
+    display: inline-flex;
     align-items: center;
-    margin-right: 14px;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    color: var(--rp-subtle);
+    background: var(--rp-surface);
+    border: 1px solid var(--rp-line);
+    border-radius: 4px;
+    font-family: var(--rp-font-mono);
+    font-size: 10px;
+    line-height: 1;
+    box-shadow: 0 1px 0 var(--rp-line);
   }
+}
 
-  .icon {
-    padding: 2px;
-    margin-right: 3px;
-    font-size: 20px;
-    box-shadow:
-      inset 0 -2px var(--rp-line),
-      inset 0 0 1px 1px var(--rp-surface),
-      0 1px 2px 1px var(--rp-shadow);
-  }
-
-  .search-footer-total {
-    position: absolute;
-    right: 20px;
-  }
+.search-footer-total {
+  margin-left: auto;
+  color: var(--rp-subtle);
 }
 </style>

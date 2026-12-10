@@ -19,6 +19,14 @@ import EpDownload from "~icons/ep/download?raw";
 import EpCollection from "~icons/ep/collection?raw";
 import EpDocument from "~icons/ep/document?raw";
 import EpSetting from "~icons/ep/setting?raw";
+import EpPieChart from "~icons/ep/pie-chart?raw";
+import EpShare from "~icons/ep/share?raw";
+import EpOperation from "~icons/ep/operation?raw";
+import EpBell from "~icons/ep/bell?raw";
+import EpCompass from "~icons/ep/compass?raw";
+import EpTimer from "~icons/ep/timer?raw";
+import EpBox from "~icons/ep/box?raw";
+import EpCircleCheck from "~icons/ep/circle-check?raw";
 
 // https://icon-sets.iconify.design/ri/?keyword=ri
 import RiSearchLine from "~icons/ri/search-line?raw";
@@ -42,6 +50,14 @@ const icons = [
   ["ep/collection", EpCollection],
   ["ep/document", EpDocument],
   ["ep/setting", EpSetting],
+  ["ep/pie-chart", EpPieChart],
+  ["ep/share", EpShare],
+  ["ep/operation", EpOperation],
+  ["ep/bell", EpBell],
+  ["ep/compass", EpCompass],
+  ["ep/timer", EpTimer],
+  ["ep/box", EpBox],
+  ["ep/circle-check", EpCircleCheck],
   // Remix Icon: https://github.com/Remix-Design/RemixIcon
   ["ri/search-line", RiSearchLine],
   ["ri/information-line", RiInformationLine]

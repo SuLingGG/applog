@@ -343,7 +343,7 @@ onMounted(async () => {
       />
     </el-card>
 
-    <el-dialog v-model="drawerVisible" title="DNS 详情" width="62vw" draggable append-to-body class="detail-dialog">
+    <el-dialog v-model="drawerVisible" title="DNS 详情" width="62vw" top="10vh" draggable append-to-body class="detail-dialog">
       <el-descriptions v-if="activeRow" :column="1" border>
         <el-descriptions-item label="时间">{{ formatTimestamp(activeRow.ts) }}</el-descriptions-item>
         <el-descriptions-item label="内网 IP">{{ activeRow.dev || "-" }}</el-descriptions-item>

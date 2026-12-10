@@ -481,3 +481,168 @@ body[layout="vertical"] .app-main .table-card {
   max-height: calc(72vh - 74px);
   overflow: auto;
 }
+
+/* 管理员头像统一为内置图标，不再使用位图 */
+.el-dropdown-link .navbar-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--rp-subtle);
+  background: var(--rp-hl-low);
+  border: 1px solid var(--rp-line);
+  border-radius: 50%;
+}
+
+.el-dropdown-link .navbar-avatar svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* VXE 默认在单元格上叠加一条 background-image 渐变线，和 border-bottom
+   叠加会形成双横线；统一只保留 border-bottom。 */
+.vxe-table .vxe-body--column,
+.vxe-table .vxe-body--column .vxe-cell,
+.vxe-table .vxe-header--column,
+.vxe-table .vxe-header--column .vxe-cell {
+  background-image: none !important;
+}
+
+/* 桌面折叠态：图标轨内左右居中，避免向右偏移/右侧裁切 */
+@media (min-width: 768px) {
+  body[layout="vertical"] .app-wrapper.hideSidebar {
+    .nav-group {
+      padding-right: 0;
+      padding-left: 0;
+    }
+
+    .nav-group__items {
+      width: 100%;
+    }
+
+    .nav-group__items .el-menu-item,
+    .nav-group__items .el-sub-menu__title {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100% !important;
+      padding: 0 !important;
+      margin: 1px 0 !important;
+    }
+
+    .nav-group__items .el-menu-tooltip__trigger {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100% !important;
+    }
+
+    .nav-group__items .sub-menu-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100% !important;
+      margin: 0 !important;
+    }
+  }
+}
+
+/* 移动端：侧栏默认完全隐藏，展开后作为左缘浮层，不挤压页面内容 */
+@media (max-width: 767px) {
+  body[layout="vertical"] .app-wrapper.mobile {
+    .sidebar-container {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 2002;
+      display: flex !important;
+      flex-direction: column;
+      width: min(82vw, 300px) !important;
+      min-width: 0 !important;
+      height: 100% !important;
+      border-right: 1px solid var(--rp-line);
+      box-shadow: none;
+      transform: translate3d(-104%, 0, 0) !important;
+      transition: transform 0.24s ease;
+    }
+
+    &.openSidebar .sidebar-container {
+      transform: translate3d(0, 0, 0) !important;
+      box-shadow: 0 12px 40px rgb(0 0 0 / 20%);
+    }
+
+    &.hideSidebar .sidebar-container {
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    &.openSidebar .sidebar-container {
+      pointer-events: auto;
+      visibility: visible;
+    }
+
+    .app-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 2001;
+    }
+
+    .main-container {
+      width: 100% !important;
+      margin-left: 0 !important;
+    }
+
+    .fixed-header {
+      left: 0 !important;
+      width: 100% !important;
+    }
+
+    .app-main {
+      padding-top: 52px !important;
+    }
+
+    .hamburger-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      margin-right: 6px;
+      background: var(--rp-overlay);
+      border-radius: 8px;
+    }
+  }
+}
+
+/* 全局搜索：与页面卡片同源的白底、细边、圆角，输入区做成一条完整搜索栏 */
+.app-search-dialog.el-dialog {
+  max-width: calc(100vw - 24px);
+  padding: 0;
+  overflow: hidden;
+  background: var(--rp-surface);
+  border: 1px solid var(--rp-line);
+  border-radius: 12px;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 18%);
+}
+
+.app-search-dialog .el-dialog__header {
+  display: none;
+}
+
+.app-search-dialog .el-dialog__body {
+  padding: 0;
+}
+
+.app-search-dialog .el-dialog__footer {
+  padding: 0;
+  margin: 0;
+  background: var(--rp-overlay);
+  border-top: 1px solid var(--rp-line);
+}
+
+.app-search-dialog .el-scrollbar__view {
+  padding: 0;
+}

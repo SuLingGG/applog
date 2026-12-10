@@ -40,21 +40,25 @@ const NAV_GROUPS = [
   {
     key: "overview",
     title: "活动与总览",
+    icon: "ep/odometer",
     paths: ["/dashboard", "/experience"]
   },
   {
     key: "traffic",
     title: "流量观测",
+    icon: "ep/trend-charts",
     paths: ["/top", "/sessions", "/session-structure", "/peer-structure", "/traffic-intel", "/traffic"]
   },
   {
     key: "domain-device",
     title: "域名与设备",
+    icon: "ep/monitor",
     paths: ["/domain-intel", "/dns", "/dns-analysis", "/identification", "/devices", "/device-concurrency", "/behavior", "/assets"]
   },
   {
     key: "governance",
     title: "治理与系统",
+    icon: "ep/setting",
     paths: ["/anomalies", "/reports", "/export-jobs", "/saved-views", "/quality"]
   }
 ];
@@ -202,6 +206,9 @@ watch(
     if (route.path.includes("/redirect")) return;
     getSubMenuData();
     menuSelect(route.path);
+    if (device.value === "mobile" && pureApp.sidebar.opened) {
+      pureApp.toggleSideBar(false, "resize");
+    }
     const key = activeGroupKey.value;
     if (key && groupState.value[key] === false) {
       groupState.value = { ...groupState.value, [key]: true };
@@ -229,6 +236,17 @@ onBeforeUnmount(() => {
     :class="['sidebar-container', showLogo ? 'has-logo' : 'no-logo']"
   >
     <LaySidebarLogo v-if="showLogo" :collapse="isCollapse" />
+    <button
+      v-if="device === 'mobile' && pureApp.sidebar.opened"
+      type="button"
+      class="mobile-sidebar-close"
+      aria-label="收起侧边栏"
+      @click="toggleSideBar"
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5" />
+      </svg>
+    </button>
     <el-scrollbar
       wrap-class="scrollbar-wrapper"
       :class="[device === 'mobile' ? 'mobile' : 'pc']"
@@ -256,7 +274,10 @@ onBeforeUnmount(() => {
               :aria-expanded="isGroupOpen(group.key)"
               @click="toggleGroup(group.key)"
             >
-              <span>{{ group.title }}</span>
+              <span class="nav-group__label">
+                <IconifyIconOffline :icon="group.icon" class="nav-group__icon" />
+                <span>{{ group.title }}</span>
+              </span>
               <svg
                 class="nav-group__arrow"
                 :class="{ 'is-open': isGroupOpen(group.key) }"
@@ -368,6 +389,52 @@ onBeforeUnmount(() => {
 
 .nav-group__title:hover {
   color: var(--rp-text);
+}
+
+.nav-group__label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.nav-group__icon {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  color: currentColor;
+}
+
+.mobile-sidebar-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2003;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--rp-subtle);
+  cursor: pointer;
+  background: var(--rp-overlay);
+  border: 0;
+  border-radius: 50%;
+}
+
+.mobile-sidebar-close:hover {
+  color: var(--rp-text);
+  background: var(--rp-hl-low);
+}
+
+.mobile-sidebar-close svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
 }
 
 .nav-group__arrow {

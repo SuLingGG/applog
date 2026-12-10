@@ -305,7 +305,7 @@ onMounted(async () => {
       />
     </el-card>
 
-    <el-dialog v-model="drawerVisible" title="策略事件详情" width="62vw" draggable append-to-body class="detail-dialog traffic-detail-dialog">
+    <el-dialog v-model="drawerVisible" title="策略事件详情" width="62vw" top="10vh" draggable append-to-body class="detail-dialog traffic-detail-dialog">
       <el-descriptions v-if="activeRow" :column="2" border size="small">
         <el-descriptions-item label="时间">{{ formatTimestamp(activeRow.ts) }}</el-descriptions-item>
         <el-descriptions-item label="原始时间">{{ activeRow.time || "-" }}</el-descriptions-item>

@@ -10,6 +10,7 @@ import LaySidebarTopCollapse from "../lay-sidebar/components/SidebarTopCollapse.
 
 import LogoutCircleRLine from "~icons/ri/logout-circle-r-line";
 import Setting from "~icons/ri/settings-3-line";
+import { UserFilled } from "@element-plus/icons-vue";
 
 const {
   layout,
@@ -17,10 +18,8 @@ const {
   logout,
   pureApp,
   username,
-  userAvatar,
   isAdmin,
   goAdmin,
-  avatarsStyle,
   toggleSideBar
 } = useNav();
 </script>
@@ -51,7 +50,7 @@ const {
       <ThemeModeToggle />
       <el-dropdown trigger="click">
         <span class="el-dropdown-link navbar-bg-hover select-none">
-          <img :src="userAvatar" :style="avatarsStyle" />
+          <el-icon class="navbar-avatar" aria-hidden="true"><UserFilled /></el-icon>
           <p v-if="username">{{ username }}</p>
         </span>
         <template #dropdown>

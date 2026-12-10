@@ -319,25 +319,31 @@ html.dark .sidebar-container .el-menu-item.is-active {
   background: var(--rp-hl-low) !important;
 }
 
-/* 详情弹窗：可拖拽 + 右下角可缩放 */
+/* 详情弹窗：可拖拽 + 右下角可缩放；内容在弹窗内部滚动 */
 .detail-dialog {
+  display: flex;
+  flex-direction: column;
   width: 62vw;
   height: 58vh;
   min-width: 640px;
   min-height: 420px;
   max-width: 96vw;
   max-height: 92vh;
+  box-sizing: border-box;
   border-radius: 8px;
   resize: both;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .detail-dialog .el-dialog__header {
+  flex: 0 0 auto;
   padding: 18px 22px 10px;
 }
 
 .detail-dialog .el-dialog__body {
-  max-height: calc(92vh - 120px);
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
   padding: 8px 22px 20px;
   overflow: auto;
 }

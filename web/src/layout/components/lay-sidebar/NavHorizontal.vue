@@ -13,6 +13,7 @@ import LaySidebarFullScreen from "../lay-sidebar/components/SidebarFullScreen.vu
 
 import LogoutCircleRLine from "~icons/ri/logout-circle-r-line";
 import Setting from "~icons/ri/settings-3-line";
+import { UserFilled } from "@element-plus/icons-vue";
 
 const menuRef = ref();
 const showLogo = ref(
@@ -27,11 +28,9 @@ const {
   logout,
   getLogo,
   username,
-  userAvatar,
   isAdmin,
   goAdmin,
   backTopMenu,
-  avatarsStyle
 } = useNav();
 
 const defaultActive = computed(() =>
@@ -84,7 +83,7 @@ onMounted(() => {
       <!-- 退出登录 -->
       <el-dropdown trigger="click">
         <span class="el-dropdown-link navbar-bg-hover">
-          <img :src="userAvatar" :style="avatarsStyle" />
+          <el-icon class="navbar-avatar" aria-hidden="true"><UserFilled /></el-icon>
           <p v-if="username" class="dark:text-white">{{ username }}</p>
         </span>
         <template #dropdown>

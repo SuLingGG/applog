@@ -493,6 +493,7 @@ onMounted(async () => {
       v-model="drawerVisible"
       title="会话详情"
       width="62vw"
+      top="10vh"
       draggable
       append-to-body
       destroy-on-close
