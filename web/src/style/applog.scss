@@ -497,6 +497,7 @@ body[layout="vertical"] .app-wrapper:not(.hideSidebar) {
    并收起不可用的虚拟 x 条，避免宽表右侧列不可达。 */
 .vxe-table--body-inner-wrapper {
   overflow-x: auto !important;
+  overflow-y: auto !important;
   scrollbar-width: thin !important;
   scrollbar-color: var(--rp-hl-high) transparent;
 }
@@ -515,8 +516,34 @@ body[layout="vertical"] .app-wrapper:not(.hideSidebar) {
   background: transparent;
 }
 
-.vxe-table--scroll-x-virtual {
+/* 只保留 body-inner 的原生双轴滚动条；VXE 的虚拟/外观滚动条和
+   header-inner 的横向滚动条会形成“内外/左右两条”，统一隐藏。 */
+.vxe-table--scroll-x-virtual,
+.vxe-table--scroll-x-wrapper,
+.vxe-table--scroll-x-handle,
+.vxe-table--scroll-x-space,
+.vxe-table--scroll-x-handle-appearance,
+.vxe-table--scroll-x-left-corner,
+.vxe-table--scroll-x-right-corner,
+.vxe-table--scroll-y-virtual,
+.vxe-table--scroll-y-wrapper,
+.vxe-table--scroll-y-handle,
+.vxe-table--scroll-y-space,
+.vxe-table--scroll-y-handle-appearance,
+.vxe-table--scroll-y-top-corner,
+.vxe-table--scroll-y-bottom-corner {
   display: none !important;
+}
+
+.vxe-table--header-inner-wrapper {
+  overflow-x: hidden !important;
+  scrollbar-width: none !important;
+}
+
+.vxe-table--header-inner-wrapper::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .fixed-header .navbar .breadcrumb-container {

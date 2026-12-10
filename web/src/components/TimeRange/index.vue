@@ -102,4 +102,31 @@ watch(
   width: 360px;
   max-width: 100%;
 }
+
+@media (max-width: 767px) {
+  .time-range {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .time-range :deep(.el-segmented) {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .time-range :deep(.el-segmented::-webkit-scrollbar) {
+    display: none;
+  }
+
+  .time-range :deep(.el-segmented__item) {
+    flex: 0 0 auto;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .time-range-picker {
+    width: 100%;
+  }
+}
 </style>

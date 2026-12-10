@@ -116,6 +116,9 @@ useResizeObserver(appWrapperRef, entries => {
 
 onMounted(() => {
   if (isMobile) {
+    // resize observer 在移动端直接返回，不会执行 setTheme；必须在这里补上
+    // body[layout] 供 shell/mobile 的布局 CSS 命中。
+    window.document.body.setAttribute("layout", "vertical");
     toggle("mobile", false);
   }
 });
