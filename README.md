@@ -66,7 +66,7 @@ cd /home/suling/Workspace/panabit-appdpi
 | 页面 | 路由 | 说明 |
 |---|---|---|
 | 总览 | `/dashboard` | KPI、上下行/连接趋势、4 个 Top、协议分布 |
-| Top 排名 | `/top` | app/domain/peer/dev/port × 多种指标；对端维度含地理/集中度/方向 |
+| Top 排名 | `/top` | 全量 flow 聚合 app/domain/peer/dev/port/ifname；对端维度含地理/集中度/方向 |
 | 会话查询 | `/sessions` | flow 事件 keyset 分页、flow_id/close_reason/来源/VLAN |
 | 会话结构 | `/session-structure` | 时长/大小/长连接 + FIN/RST/idle |
 | DNS 查询 | `/dns` | query/response、状态/延迟/答案/TTL |

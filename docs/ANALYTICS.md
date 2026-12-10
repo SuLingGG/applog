@@ -30,10 +30,36 @@
   不是缺失；峰值取单设备单样本最大值。
 - 用途：判断“多少设备、多少并发”是常态，而不是用峰值代表全天。
 
+## 时间范围与刷新
+
+- 「近 1 小时 / 24 小时 / 7 天 / 30 天」是相对窗口：每次点击查询都以**点击时刻**为
+  `to` 重新计算 `from`，连续点击不会复用上一次的固定窗口。
+- 「自定义」是绝对窗口：查询时保持用户选择的 `from/to` 不变。
+- 时间范围变化会自动触发查询；查询按钮也会重新解析相对窗口，避免页面停留后刷新旧数据。
+
+## Top 排名 `/top`（全量 flow 口径）
+
+- 数据：`flow_events`；指定 `from/to`、`sender`、`dev`、`search` 后，按所选维度
+  GROUP BY 后**全部结果**参与排名与服务端分页，不做快照 top-N 截断。
+- 维度与筛选：
+  - `app`：`app_id<>0`，按 app_id 分组；标签优先 `app_name_zh`，其次 `app_name`，否则显示 ID。
+  - `domain`：按 `domain` 分组，空域名排除。
+  - `peer`：按 `peer` 分组，空对端排除；可叠加 `peer_geo` 的归属/运营商展示。
+  - `dev`：按 `dev` 分组，空设备排除。
+  - `port`：按 `dport` 分组；无端口记录的归入“未知”。
+  - `ifname`：按 `ifname` 分组；空接口归入“未知”。
+  - `country/district/isp/vlan`：按对应 flow 字段分组。
+- 指标：总流量=`sum(bytes_total)`，下行=`sum(bytes_s2c)`，上行=`sum(bytes_c2s)`，
+  包数=`sum(pkts_c2s+pkts_s2c)`，流数=`count(*)`；平均速率=窗口内字节×8/窗口秒数。
+- 快照列：`conns_max/rate_*_max/samples` 只存在于 snapshot 预聚合；flow 全量榜单
+  没有这些字段时返回 0，UI 显示“—”，不把缺失当 0。
+- 采样：flow 可能按 1/N 采样或受 `flow_min_bytes` 过滤；榜单是日志样本排名，
+  不是全网绝对总量。需要绝对量时看总览/设备快照，并标注采样。
+
 ## 对端判据（并入 `/top` 对端维度）
 
 - 入口：`/top` 选择“对端”维度；不再单设 `/peer-structure` 页面。
-- 数据：agg 表 `kind='peer'` 的 `flows/bytes_in/bytes_out`；地理来自 `peer_geo` 最新态。
+- 数据：`flow_events` 的对端聚合；地理来自 `peer_geo` 最新态。
 - 口径：`bytes_in` 是下行（s2c），`bytes_out` 是上行（c2s）；Top 额外展示归属/运营商、
   设备数、窗口占比、下行占比。顶部 KPI 展示对端数、Top1/Top5/Top10 集中度、总流量和
   下行占比（摘要来自 `/api/v1/peers/structure`，不另开页面）。
@@ -41,9 +67,10 @@
 
 ## 内网设备 `/devices`（含资产判据）
 
-- 数据：agg 设备流量 + `ip` 快照的 `device_assets` 最新态。
+- 数据：`flow_events` 的设备流量 + `ip` 快照的 `device_assets` 最新态。
 - 展示：IP、主机名/MAC（覆盖 ≥20% 才显示）、在线状态、VLAN/黑名单（有值才显示）、
-  流量与峰值/平均速率、当前上下行速率（优先 `rate_60s_valid/rate_1s_valid`，缺失不补 0）。
+  流量与平均速率、当前上下行速率（优先 `rate_60s_valid/rate_1s_valid`，缺失不补 0）。
+  原峰值/连接数是快照指标，flow 全量榜单没有对应样本时显示“—”。
 - 边界：资产快照可能滞后于流量窗口；在线/速率是快照语义，不能当作窗口内每一秒的状态。
 
 ## 会话结构 `/session-structure`

@@ -105,7 +105,7 @@
 
 | 参数 | 取值 |
 |---|---|
-| `dim` | `app` `domain` `peer` `dev` `port` `ifname` |
+| `dim` | `app` `domain` `peer` `dev` `port` `ifname` `country` `district` `isp` `vlan` |
 | `metric` | `bytes`(默认) `bytes_in` `bytes_out` `pkts` `flows` `conns` `rate` |
 | `from` `to` `sender` | 同上 |
 | `dev` | 内网 IP 精确过滤（设备详情页用） |
@@ -116,15 +116,19 @@
 | `order` | `asc` / `desc`（默认 desc） |
 
 ```json
-{"total": 2, "page": 1, "limit": 20,
- "rows": [{"key": "537", "label": "网易邮箱", "app_id": 537,
-           "bytes_total": 324,
+{"total": 136, "page": 1, "limit": 20,
+ "rows": [{"key": "654", "label": "苹果App下载", "app_id": 654,
+           "app_category": "移动应用",
+           "bytes_in": 100000, "bytes_out": 200000, "bytes_total": 300000,
            "pkts": 2, "flows": 1, "conns_max": 0,
-           "rate_in_max": 0, "rate_out_max": 0, "samples": 1}]}
+           "rate_in_max": 0, "rate_out_max": 0, "samples": 0}]}
 ```
 
-`bytes_in` / `bytes_out` **只有 `dev` / `peer` / `port` 维度存在**。`app` / `domain`
-快照本身没有分方向字节，字段会省略，UI 显示“—”，不能当成 0。
+Top 直接从 `flow_events` 聚合：指定 `from/to` 内所有匹配行都参与 GROUP BY 和排名，
+不做快照 `app_top_n`/top-N 截断。应用只收 `app_id<>0`，域名/对端/设备去除空值；
+端口/接口包含“未知”分组。`bytes_in`=下行=s2c，`bytes_out`=上行=c2s，所有维度都有；
+`conns_max/rate_*_max/samples` 是快照指标，flow 维度没有快照时返回 0，UI 显示“—”。
+flow 可能采样，榜单是样本排名而非全网绝对总量。
 
 ## 会话
 
@@ -179,7 +183,7 @@ timeout 的 `elapsed_ms=3000` 是合成值，不进入 P50/P95；`other` 不含 
 DNS 日志没有 `cache_hit`，该指标只能表示“缓存未命中/重试候选”，不能称为缓存命中率。
 
 `GET /api/v1/peers/structure` 参数 `from to sender limit`：
-从 agg 表按对端聚合，返回 `peers/total_bytes/total_flows/in_pct/top1_share/
+从 `flow_events` 按对端聚合，返回 `peers/total_bytes/total_flows/in_pct/top1_share/
 top5_share/top10_share` 与 `rows`（peer/bytes_in/bytes_out/bytes_total/flows/devices/
 share/in_pct/country/province/city/isp/geo_iso/geo_source）。`bytes_in` 是下行（s2c）、
 `bytes_out` 是上行（c2s），`in_pct` 为下行占比；地理来自 `peer_geo` 最新态，ASN 数据源
