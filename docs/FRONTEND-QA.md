@@ -25,7 +25,7 @@
 
 1. **栅格间距**：设计文档写 16px，当前多数页面为 12px；以文档还是实现为准。
 2. **磁贴规格**：设计文档写 5 列 KPI Sparkline，当前分析页多为 4 列 `PageInsight` 且无 sparkline。
-3. **页面清单**：设计文档写 16 个页面，实际路由表在 2026-12-10 新增 `/identification` 后为 23 条，含新增看板、DNS 解析分析和识别覆盖。
+3. **页面清单**：设计文档写 16 个页面，2026-12-10 新增 `/identification`、同时将 `/peer-structure` 与 `/assets` 判据并入 `/top`、`/devices` 后，当前路由为 21 条。
 4. **搜索范围**：设计文档要求搜索页面、设备、域名；当前实现是否只搜菜单标题。
 5. **页面路径**：设计文档中的 `/domainIntel` 与实际 `/domain-intel` 是否需统一。
 
@@ -151,7 +151,7 @@
 图标重复检查：
 
 - `/session-structure`、`/traffic-intel`、`/quality` 当前都使用 `ep/data-line`。
-- `/behavior`、`/device-concurrency`、`/assets` 当前都使用 `ep/cpu`。
+- `/behavior`、`/device-concurrency` 当前都使用 `ep/cpu`。
 - `/traffic`、`/anomalies` 当前都使用 `ep/warning`。
 - `/devices/:dev` 是隐藏详情路由，可排除。
 - 每个一级导航应使用语义不同且可区分的图标；不能用一个重复项替换另一个重复项。
@@ -181,7 +181,7 @@
 | --- | --- | --- |
 | 栅格间距 16px | 多数页面 12px，`PageInsight` 也 12px | SPEC-CONFLICT |
 | 卡片内边距 16–20px | 全局 16/18，部分 header 10/14，表格卡 body 为 0 | 检查例外 |
-| 16 个页面 | 实际 23 条路由（2026-12-10） | 文档滞后 |
+| 16 个页面 | 实际 21 条路由（2026-12-10 去重后） | 文档滞后 |
 | 侧边栏 4 个业务分组 | 新看板未写入文档分组 | 文档滞后 |
 | KPI Sparkline 5 列 | Dashboard 5 张有 sparkline；分析页 4 张无 | 体系未统一 |
 | 搜索页面/IP/域名/设备 | 实际只搜菜单标题 | 功能缺口 |

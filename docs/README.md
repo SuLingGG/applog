@@ -11,7 +11,7 @@
 | [`FRONTEND-QA.md`](FRONTEND-QA.md) | 前端 QA 清单、测试矩阵、判定标准与安全清理门禁 |
 | [`FRONTEND-QA-REPORT.md`](FRONTEND-QA-REPORT.md) | 2026-12-09 前端 QA 结果、修复后复检、证据与剩余风险 |
 | [`APPDI-V2-OPPORTUNITIES.md`](APPDI-V2-OPPORTUNITIES.md) | appdpi v2 新字段调查、可新增板块与实施回执 |
-| [`APPDI-V2-QA.md`](APPDI-V2-QA.md) | appdpi v2 字段/看板验收：接口、23 路由 UI、宽表与证据 |
+| [`APPDI-V2-QA.md`](APPDI-V2-QA.md) | appdpi v2 字段/看板验收：接口、21 路由 UI、宽表与证据 |
 | [`appdpi-bug-http-auth.md`](appdpi-bug-http-auth.md) | appdpi `c0596ca` 的 Authorization 头缺 CRLF（含证据与兼容处理） |
 | [`../AGENTS.md`](../AGENTS.md) | 代理/贡献者规则、门禁、配置面与证据边界 |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | 使用者可感知的变更 |

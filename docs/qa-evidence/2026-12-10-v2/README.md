@@ -1,4 +1,6 @@
-# appdpi v2 前端验收证据（2026-12-10）
+# appdpi v2 前端验收证据（2026-12-10，合并前基线）
+
+> 本目录记录板块去重前的 23 路由基线；移除 `/peer-structure`、`/assets` 后的 21 路由验收见 [`../2026-12-10-merge/`](../2026-12-10-merge/)。
 
 - `metrics-1440.json`：23 条路由 × 亮/暗色，记录 console/page/network error、文档宽度、卡片/表格/insight 几何。
 - `viewports.json`：23 条路由 × 1280/1920 的文档宽度与错误。

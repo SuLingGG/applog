@@ -2,7 +2,7 @@
 
 > 目标：确认 appdpi `schema=2` 新字段在 applog 落库、API 与前端可用，且历史 NULL 不被当作 0。
 > 代码基线：`feat/doona-arco-refactor-20261209` 的 v2 实现（本文件与实现同批提交）。
-> 证据目录：`docs/qa-evidence/2026-12-10-v2/`。
+> 证据目录：v2 功能验收 `docs/qa-evidence/2026-12-10-v2/`；板块去重后的 21 路由验收 `docs/qa-evidence/2026-12-10-merge/`。
 
 ## 1. 范围
 
@@ -15,14 +15,14 @@
 | DNS 查询 | `/dns` | query/response 列，direction/status 筛选，应答成功率按 response 统计 |
 | 会话结构 | `/session-structure` | FIN/RST/idle 结束原因卡 |
 | 会话查询 | `/sessions` | flow_id/close_reason/app_source/domain_source/VLAN 筛选，详情来源/SNI/TLS/结束原因 |
-| 对端结构 | `/peer-structure` | 国家/省/市/运营商列（peer_geo 最新态） |
+| 对端判据 | `/top` 对端维度 | 归属/运营商、设备数、窗口占比、下行占比、Top1/5/10 集中度（原 `/peer-structure` 并入） |
 | 策略分析 | `/traffic-intel` | 策略命中→flow join 覆盖卡；无 v2 样本时明确显示无样本 |
 | 数据质量 | `/quality` | 字段可观测性表：字段/声明/样本/有值/填充率 |
-| 设备资产 | `/assets` | 优先有效 60s/1s 速率，不再直接展示旧 5s 速率 |
+| 设备资产 | `/devices` | 资产状态/MAC/主机名/黑名单/VLAN/当前有效速率（原 `/assets` 并入） |
 | 异常中心 | `/anomalies` | DNS 质量、TCP RST、QoE 缺失、识别覆盖、速率有效性、策略 join 等判定 |
 | Top 排名 | `/top` | VLAN 维度（未知时显示“未知”，不推测） |
 
-新增路由后全站 **23 条路由**。
+合并重复板块后全站 **21 条路由**（移除 `/peer-structure`、`/assets`）；去重后验收证据见 `docs/qa-evidence/2026-12-10-merge/`。
 
 ## 2. 自动化与接口验证
 
@@ -76,7 +76,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 
 ### 3.1 1440 亮/暗色
 
-- 23/23 路由加载成功；**0 console error、0 page error、0 请求失败**。
+- 21/21 路由加载成功；**0 console error、0 page error、0 请求失败**。
 - 文档横向溢出：0；页面根 padding 统一 16px。
 - 新页面表格/卡片有数据：
   - `/identification`：4 张卡、4 张表（来源、未知 Top、设备覆盖）。
@@ -89,7 +89,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 
 ### 3.2 1280 / 1920
 
-- 23 个路由 × 2 宽度：0 console/page error，0 文档横向溢出。
+- 21 个路由 × 2 宽度：0 console/page error，0 文档横向溢出。
 - 宽表在卡片内部横向滚动，不推动页面。
 - 证据：`viewports.json`。
 
@@ -116,7 +116,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 - DNS：约 9.7 万条历史 `direction=NULL` 行；新 query 约 2.8k、response 约 3.3k。页面明确提示“存在旧 DNS 数据”，不把历史行混入 query/response 比率。
 - flow：旧行 25.6 万条无 source；有 source 的现代行约 1.15 万条。`/identification` 用 `modern_flows` 作分母，应用识别率约 45.6%、域名识别率约 37.6%（当次样本）。
 - `peer_geo` 已有行，对端页显示国家/运营商；缺失地理显示“—”。
-- 速率有效性：1s/60s 有效样本比例低，`/quality` 直接显示填充率；`/assets` 仅在 validity=1 时优先使用，不把缺失当 0。
+- 速率有效性：1s/60s 有效样本比例低，`/quality` 直接显示填充率；`/devices` 仅在 validity=1 时优先使用，不把缺失当 0。
 - traffic v2：当前开发库 `traffic_events` 最大时间早于默认 24h 窗口，且没有 v2 flow_id 样本；`/traffic-intel` 的 join 卡显示“暂无 v2 策略事件或 flow_id”，这是 gate 行为，不是 0% 覆盖率假结论。若切到包含 12-08 的时间范围可看到旧策略事件。
 
 ## 5. 已知限制

@@ -3,7 +3,7 @@
 > 调查对象：appdpi `c8e8022` 的日志 v2 交付（`schema=2`，additive）
 > 交接文档：`/home/suling/Workspace/panabit-appdpi/docs/handoff/applog-field-optimization-delivery.md`
 > 字段定义：`/home/suling/Workspace/panabit-appdpi/docs/design/log-records.md`
-> applog 基线：2026-12-09 前端 QA 修复后（调查时 22 条路由；实施后 23 条）
+> applog 基线：2026-12-09 前端 QA 修复后（调查时 22 条路由；实施后曾为 23 条，板块去重后 21 条）
 > **实施状态（2026-12-10）**：P0/P1/P2 可落地项已完成并验证；模型/迁移/ingest/API/UI/测试已提交。以下调查与建议保留为设计依据；`1.1`、`1.2`、`4.3` 的“实施前”描述已按实施结果更新，其他章节中“尚未消费/建议”字样属于历史背景。
 
 ## 0. 一句话结论
@@ -32,8 +32,8 @@ applog 已完成这些字段的落地：`0013_v2_fields.sql`、`records.go`、`i
 |---|---|---|---|
 | DNS `direction/dns_id/query_ts/elapsed_ms/status/answers_count/min_ttl/aaaa/cname/query_size/response_size/tc` | `records.go` + `0013_v2_fields.sql` + `dnsInsertSQL` 已落库 | `/dns` 行级字段/筛选、`/dns/health` 新口径、`/dns/repeat` query-only | **已实现** |
 | flow `flow_id/app_source/domain_source/sni/host/tls_version/vlan/close_reason` | `Flow` 结构、`flow_events`、`flowInsertSQL` 已落库 | `/sessions` 筛选/详情、`/session-structure` 结束原因、`/identification` 来源覆盖 | **已实现** |
-| ip `rate_1s_valid/rate_60s_valid` | `snapshots_1m` + `device_assets` + ingest/upsert 已落库 | `/assets` 优先有效 60s/1s 速率；`/quality` 有效性覆盖 | **已实现** |
-| peer `geo_iso/geo_source` 及 `country/province/city/district/isp` | 新增 `peer_geo` 最新态表 + ingest upsert | `/peer-structure` 地理列 | **已实现** |
+| ip `rate_1s_valid/rate_60s_valid` | `snapshots_1m` + `device_assets` + ingest/upsert 已落库 | `/devices` 合并资产状态与有效 60s/1s 速率；`/quality` 有效性覆盖 | **已实现** |
+| peer `geo_iso/geo_source` 及 `country/province/city/district/isp` | 新增 `peer_geo` 最新态表 + ingest upsert | `/top` 对端维度地理/集中度/方向列 | **已实现** |
 | traffic `flow_id/hit_ts/phase/action/...` | 已有 0011/0012 迁移和字段 | `/traffic` 行级过滤 + flow 跳转；`/traffic-intel` join 覆盖卡 | **已实现（等待真实 v2 traffic 样本）** |
 | `app_category` | 已是字符串列，但历史值是数字；新契约改为可读名 | `/top`、DNS/策略分类列可能混合旧数字和新中文 | 用 `app_cat_id` 聚合，字符串只展示 |
 | `hostname/vendor/asn/app_flags` | applog 仍有旧列/旧 UI | appdpi 已不再声明/输出这些字段 | **不做新板块**；UI 不把缺失当 0 |
@@ -258,7 +258,7 @@ traffic 侧字段已经入库，flow 侧 `flow_id` 是新交付补上的关键�
 
 | 候选 | 建议 |
 |---|---|
-| 对端地理（`peer.geo_iso/geo_source`） | 升级 `/peer-structure`：加覆盖率、国家/ISP 列；公网覆盖 ≥50% 才做聚合；ASN 明确不做 |
+| 对端地理（`peer.geo_iso/geo_source`） | 升级 `/top` 对端维度：加覆盖率、国家/ISP 列；公网覆盖 ≥50% 才做聚合；ASN 明确不做 |
 | 应用分类结构 | 升级 dashboard/`/top`：按 `app_cat_id` 聚合；旧数字/新中文只展示不分组 |
 | VLAN/接口 | `/sessions`/`/top` 加列/筛选；access 口通常无 tag，不独立页 |
 | 设备 1s 速率/微突发 | 只做设备详情/资产的有效速率徽标；1s 有效样本历史仅 4.69%，不做独立微突发页 |
@@ -340,7 +340,7 @@ traffic 侧字段已经入库，flow 侧 `flow_id` 是新交付补上的关键�
 
 1. **P0 字段落地 + DNS/QoE 口径修正**：已完成。
 2. **DNS 解析质量 2.0** + **/quality 字段覆盖**：已完成。
-3. **识别归属页**：新增 `/identification`（23 条路由）。
+3. **识别归属页**：新增 `/identification`；当前全站 21 条路由（对端/资产判据已分别并入 `/top`、`/devices`）。
 4. **会话结束原因**：`/session-structure` + `/sessions` 已完成。
 5. **策略 flow join**：`/traffic-intel` 覆盖卡 + `/traffic` flow 跳转已完成；真实 v2 traffic 样本为空时显示“无样本”，不伪造。
 6. **对端地理/VLAN/速率有效性/异常判定**：已完成条件列/筛选与 info 级判定。
@@ -386,5 +386,5 @@ traffic 侧字段已经入库，flow 侧 `flow_id` 是新交付补上的关键�
 - `dns_events` 约 10 万行，其中新 `direction` 行约 1300 条、旧行约 9.5 万条；`/dns/health` 已把旧行计入 `legacy_rows`，不混入新 query/response 率。
 - `flow_events` 已包含 `flow_id/app_source/domain_source/sni/host/tls_version/vlan/close_reason`，但历史行多为 NULL；`/identification` 用 `modern_flows` 作新口径分母。
 - `snapshots_1m` / `device_assets` 已有 rate validity 列，当前有效样本比例低，`/quality` 直接显示。
-- `peer_geo` 已有行，`/peer-structure` 显示地理；未知地理保留空值。
+- `peer_geo` 已有行，`/top` 对端维度显示地理；未知地理保留空值。
 - traffic v2 样本仍为 0，`/traffic-intel` join 卡显示“无样本”而不是 0% 假结论。

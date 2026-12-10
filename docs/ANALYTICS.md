@@ -30,12 +30,21 @@
   不是缺失；峰值取单设备单样本最大值。
 - 用途：判断“多少设备、多少并发”是常态，而不是用峰值代表全天。
 
-## 对端流量结构 `/peer-structure`
+## 对端判据（并入 `/top` 对端维度）
 
-- 数据：agg 表 `kind='peer'` 的 `flows/bytes_in/bytes_out`。
-- 口径：`bytes_in` 是下行（s2c），`bytes_out` 是上行（c2s）；`in_pct` 是下行占比。
-  `top1/top5/top10_share` 基于窗口内全部对端总流量；表只展示 Top 50。
-- 边界：对端当前只有 IP，没有 ASN/国家/省字段；不能把 IP 当资产或地理结论。
+- 入口：`/top` 选择“对端”维度；不再单设 `/peer-structure` 页面。
+- 数据：agg 表 `kind='peer'` 的 `flows/bytes_in/bytes_out`；地理来自 `peer_geo` 最新态。
+- 口径：`bytes_in` 是下行（s2c），`bytes_out` 是上行（c2s）；Top 额外展示归属/运营商、
+  设备数、窗口占比、下行占比。顶部 KPI 展示对端数、Top1/Top5/Top10 集中度、总流量和
+  下行占比（摘要来自 `/api/v1/peers/structure`，不另开页面）。
+- 边界：ASN/AS org 数据源不提供；地理缺失显示“—”，不做推断。
+
+## 内网设备 `/devices`（含资产判据）
+
+- 数据：agg 设备流量 + `ip` 快照的 `device_assets` 最新态。
+- 展示：IP、主机名/MAC（覆盖 ≥20% 才显示）、在线状态、VLAN/黑名单（有值才显示）、
+  流量与峰值/平均速率、当前上下行速率（优先 `rate_60s_valid/rate_1s_valid`，缺失不补 0）。
+- 边界：资产快照可能滞后于流量窗口；在线/速率是快照语义，不能当作窗口内每一秒的状态。
 
 ## 会话结构 `/session-structure`
 
@@ -93,10 +102,10 @@ v2 traffic 的 `flow_id` 与 flow join；同一 flow 可能多次 hit，必须�
 flow 采样/最小字节过滤会让 join 覆盖天然小于 100%，先显示覆盖率，不把缺口当异常。
 traffic v2 真实样本不足时页面只显示“暂无 v2 策略事件”。
 
-### 对端地理 `/peer-structure`
+### 对端地理（`/top` 对端维度）
 
-peer 快照的地理写入 `peer_geo` 最新态；对端表展示国家/运营商和缺失“—”。ASN 数据源
-不提供，不做、不伪造 0。
+peer 快照的地理写入 `peer_geo` 最新态；`/top` 对端维度展示国家/省/市/运营商和缺失“—”。
+ASN 数据源不提供，不做、不伪造 0。
 
 ### 字段可观测性 `/quality`
 

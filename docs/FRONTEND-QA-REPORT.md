@@ -1,6 +1,6 @@
 # applog 前端 QA 报告
 
-> 2026-12-10 追加：本报告是 v2 功能前的首轮基线（22 条路由）；新增 `/identification` 后全路由为 23 条。v2 字段/新页面见 [`APPDI-V2-OPPORTUNITIES.md`](APPDI-V2-OPPORTUNITIES.md)。
+> 2026-12-10 追加：本报告是 v2 功能前的首轮基线（22 条路由）。后续新增 `/identification`，并在板块去重时移除 `/peer-structure`、`/assets`；当前全路由为 21 条。v2 字段/合并说明见 [`APPDI-V2-OPPORTUNITIES.md`](APPDI-V2-OPPORTUNITIES.md) 与 [`APPDI-V2-QA.md`](APPDI-V2-QA.md)。
 
 - **修复前基线 commit**：`8b7347a`
 - **执行日期**：2026-12-09（首轮 QA + 修复后复检）
